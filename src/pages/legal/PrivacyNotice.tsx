@@ -39,6 +39,7 @@ export function PrivacyNotice() {
           <tr><td>Discord user id and username, if you connect Discord (never your email or servers)</td><td>Sign in with Discord, the bot, and opt-in Discord roles</td><td>Contract</td></tr>
           <tr><td>Alerts, goals, notes, watchlist, custom methods and method votes you create</td><td>To provide those features</td><td>Contract</td></tr>
           <tr><td>Leaderboard positions, achievements, who you follow, competition entries and a public profile look</td><td>Only for features you turn on or join (leaderboards, public profile, following, competitions)</td><td>Contract</td></tr>
+          <tr><td>If you sign up with Discord before pairing Minecraft: your Discord id and username, and a sign-in cookie</td><td>To finish your sign-up when you pair Minecraft</td><td>Contract (steps you asked for before an account exists)</td></tr>
           <tr><td>Your Discord id and answers in the bot&rsquo;s daily games</td><td>To score the games. No stakes and no prizes</td><td>Legitimate interests</td></tr>
           <tr><td>Notifications we send you, and whether a Discord DM was delivered</td><td>Your inbox and DM delivery</td><td>Contract</td></tr>
           <tr><td>Session records (browser type, when you last used it)</td><td>To keep you signed in and let you sign out other devices</td><td>Contract</td></tr>
@@ -80,6 +81,7 @@ export function PrivacyNotice() {
           <tr><td>Notifications</td><td>90 days</td></tr>
           <tr><td>Daily game answers</td><td>30 days</td></tr>
           <tr><td>Account, profiles, Discord link, alerts, goals, notes and custom methods</td><td>Until you delete them or your account</td></tr>
+          <tr><td>Discord sign-ups not finished with a Minecraft account</td><td>30 days, or until you sign out</td></tr>
           <tr><td>Sessions</td><td>30 days (browser) or 90 days (mod), then removed</td></tr>
           <tr><td>Request logs</td><td>Up to 30 days (searchable server logs: 14 days)</td></tr>
           <tr><td>Unredeemed gift codes</td><td>2 years, then they expire</td></tr>
@@ -103,7 +105,7 @@ export function PrivacyNotice() {
 
       <h2 id="cookies">Cookies</h2>
       <p>
-        We use one cookie, <code>ss_session</code>, which keeps you signed in. It is strictly necessary, so it doesn&rsquo;t need consent.
+        We use <code>ss_session</code> to keep you signed in, and <code>ss_pending</code> only while a Discord sign-up waits for you to pair Minecraft (plus a short-lived <code>ss_oauth</code> during Discord sign-in). They are strictly necessary, so they don&rsquo;t need consent.
         We don&rsquo;t use analytics, advertising or tracking cookies. If we ever add any, we&rsquo;ll ask first.
       </p>
       <p>

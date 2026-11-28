@@ -13,6 +13,7 @@ import { FlagsProvider } from './lib/flags';
 import { PrefsProvider } from './lib/prefs';
 
 // Pages load on demand (code splitting); the home page is in the main bundle
+const PairedPage = lazy(() => import('./pages/PairedPage').then((m) => ({ default: m.PairedPage })));
 const LinkPage = lazy(() => import('./pages/LinkPage').then((m) => ({ default: m.LinkPage })));
 const AlertsPage = lazy(() => import('./pages/AlertsPage').then((m) => ({ default: m.AlertsPage })));
 const BazaarPage = lazy(() => import('./pages/bazaar/BazaarPage').then((m) => ({ default: m.BazaarPage })));
@@ -39,6 +40,7 @@ export function App() {
 
   let page;
   if (path === '/link') page = <LinkPage />;
+  else if (path === '/paired') page = <PairedPage />;
   else if (path === '/me') page = <ProfilesPage />;
   else if (path === '/settings') page = <SettingsPage />;
   else if (path === '/alerts') page = <AlertsPage />;

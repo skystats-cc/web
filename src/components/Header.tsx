@@ -7,7 +7,7 @@ import { Link, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 
 export function Header() {
-  const { account, loading } = useSession();
+  const { account, pending, loading } = useSession();
   const path = usePath();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
@@ -30,7 +30,7 @@ export function Header() {
     ro.observe(el);
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
-  }, [account?.username, loading]);
+  }, [account?.username, pending?.discordUsername, loading]);
   const nav = (href: string, label: string) => (
     <Link href={href} className={`navlink ${path === href ? 'active' : ''}`}>
       {label}
@@ -73,6 +73,15 @@ export function Header() {
             <Link href="/me" className="chip-account" title="Your profiles">
               <img src={avatarUrl(account.uuid, 24)} alt="" width={24} height={24} />
               {account.username}
+            </Link>
+          ) : pending ? (
+            // Signed up with Discord; Minecraft not paired yet
+            <Link href="/link" className="chip-account pending" title="Finish setting up: pair your Minecraft account">
+              <span className="initial-mark small" aria-hidden>
+                {(pending.discordUsername ?? '?').slice(0, 1).toUpperCase()}
+              </span>
+              {pending.discordUsername ?? 'Discord'}
+              <span className="badge accent">Pair Minecraft</span>
             </Link>
           ) : (
             <span className="row">

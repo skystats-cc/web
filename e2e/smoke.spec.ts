@@ -85,3 +85,26 @@ test('header buttons never wrap onto two lines', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
+
+test('Discord sign-up: pair Minecraft, then the paired screen', async ({ page }) => {
+  const account = { uuid: '0123456789abcdef0123456789abcdef', username: 'Tester', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
+  let linked = false;
+  await page.route('**/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (path === '/v1/me') return linked ? json(account) : json({ error: 'unauthorized', message: 'x' }, 401);
+    if (path === '/v1/auth/pending') return linked ? json({ error: 'unauthorized', message: 'x' }, 401) : json({ discordId: '5', discordUsername: 'newplayer', createdAt: new Date().toISOString(), expiresAt: new Date().toISOString() });
+    if (path === '/v1/pairing') return json({ id: '00000000-0000-0000-0000-000000000001', code: 'BNFC-M6BJ', command: '/skystats link BNFC-M6BJ', secret: 'x'.repeat(30), expiresAt: new Date(Date.now() + 6e5).toISOString(), pollIntervalSeconds: 1 }, 201);
+    if (path.endsWith('/poll')) {
+      linked = true;
+      return json({ status: 'linked', account, discordLinked: true });
+    }
+    if (path === '/v1/me/discord') return json({ enabled: true, linked: true, discordUsername: 'newplayer', linkedAt: new Date().toISOString() });
+    if (path === '/v1/status') return json({ indicator: 'none', description: 'All systems operational', components: [], incidents: [], checkedAt: new Date().toISOString() });
+    return json({ flags: {} });
+  });
+  await page.goto('/link?discord=signed_up');
+  await expect(page.getByText('Signed up with Discord as newplayer')).toBeVisible();
+  await expect(page).toHaveURL(/\/paired\?via=minecraft&discord=1/, { timeout: 8000 });
+  await expect(page.getByRole('heading', { name: 'All paired' })).toBeVisible();
+});

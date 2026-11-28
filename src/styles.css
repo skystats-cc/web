@@ -400,3 +400,30 @@ input[type=text], input[type=url], input[type=number], input[type=search], input
 /* Chart PNG/SVG buttons sit under the chart, not on top of the date labels */
 .chart-export { position: static; display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; opacity: 0.55; }
 .chart:hover .chart-export, .chart:focus-within .chart-export { opacity: 1; }
+
+/* ---- Discord sign-ups and the paired screen ---- */
+.initial-mark { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  background: #5865f2; color: #fff; font-weight: 700; font-size: 16px; }
+.initial-mark.small { width: 22px; height: 22px; font-size: 12px; }
+.initial-mark.big { width: 64px; height: 64px; font-size: 28px; }
+.initial-mark.dim { background: var(--line); color: var(--muted); }
+.chip-account.pending { gap: 8px; }
+.chip-account .badge { font-size: 11px; }
+.signup-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.signup-who { display: flex; align-items: center; gap: 12px; }
+.signup-who p { margin: 2px 0 0; }
+.paired { text-align: left; }
+.paired .center { text-align: center; }
+.paired-check { display: flex; justify-content: center; margin: 28px 0 8px; }
+.paired-check circle { fill: none; stroke: var(--good); stroke-width: 3; stroke-dasharray: 151; stroke-dashoffset: 151; animation: draw 0.6s ease-out forwards; }
+.paired-check path { fill: none; stroke: var(--good); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw 0.4s 0.5s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .paired-check circle, .paired-check path { animation: none; stroke-dashoffset: 0; } }
+.paired-pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 20px 0; }
+.paired-side { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
+.paired-side strong { overflow-wrap: anywhere; }
+.paired-link { font-size: 28px; color: var(--muted); }
+.paired-link.on { color: var(--good); }
+.next-steps li { align-items: center; gap: 12px; }
+.paired-side .button, .signup-card .button, .signup-card button { white-space: nowrap; }
