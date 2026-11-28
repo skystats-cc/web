@@ -44,7 +44,7 @@ export function PairedPage() {
           <path d="M15 27l7 7 15-16" />
         </svg>
       </div>
-      <h1 className="page-title center" role="status">
+      <h1 className="page-title center">
         {via === 'discord' ? 'Discord connected' : both ? 'All paired' : 'Minecraft paired'}
       </h1>
       <p className="lede center">
