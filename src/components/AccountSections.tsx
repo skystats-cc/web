@@ -9,6 +9,7 @@ import { ago } from '../lib/status';
 const DISCORD_RESULTS: Record<string, { text: string; tone: 'notice' | 'warn' }> = {
   linked: { text: 'Discord connected.', tone: 'notice' },
   cancelled: { text: 'Connecting Discord was cancelled.', tone: 'warn' },
+  unavailable: { text: 'Discord didn\u2019t accept the request right now. Try again in a few minutes.', tone: 'warn' },
   alt_needs_plan: {
     text: 'That Discord account is already connected to another Minecraft account. Connecting more than one needs Pro or Max.',
     tone: 'warn',

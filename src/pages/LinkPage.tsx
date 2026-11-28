@@ -207,4 +207,5 @@ const DISCORD_RESULTS: Record<string, string> = {
   cancelled: 'Discord sign-in was cancelled.',
   expired: 'That sign-in link expired. Try again.',
   invalid: 'Sign-in didn\u2019t match this browser. Try again from this page.',
+  unavailable: 'Discord sign-in isn\u2019t working right now. Try again in a few minutes, or link with Minecraft below.',
 };
