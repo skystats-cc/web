@@ -1,16 +1,27 @@
 :root {
-  --bg: #0b0f17;
-  --panel: #121826;
-  --line: #1f2737;
-  --text: #e6e9ef;
-  --muted: #8a93a6;
-  --accent: #f5b942;
-  --good: #3ecf8e;
-  --warn: #f5b942;
-  --bad: #ef5b5b;
-  --unknown: #6b7385;
+  /* Linear-style surfaces with a Robinhood-style money accent (dark is the default) */
+  --bg: #0a0b0d;
+  --panel: #0f1012;
+  --raised: #141518;
+  --hover: #1b1c20;
+  --line: #222428;
+  --line-strong: #2c2e33;
+  --text: #f5f6f7;
+  --text-2: #d0d6e0;
+  --muted: #8b9099;
+  --faint: #6b7078;
+  --accent: #00c805;
+  --on-accent: #000;
+  --good: #00c805;
+  --warn: #f2994a;
+  --bad: #ff5a4e;
+  --unknown: #6b7078;
+  --brand: #7c83ff;
+  --radius: 10px;
+  --sidebar: 240px;
+  --display: 'Manrope', 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
   color-scheme: dark;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -329,14 +340,15 @@ a.badge { text-decoration: none; }
 
 /* ---- phase 7: themes, palettes, palette/drawer, skeletons, mobile nav ---- */
 :root[data-theme='light'] {
-  --bg: #f6f7fb; --panel: #ffffff; --line: #dde1ea; --text: #151a24; --muted: #5b6475;
-  --accent: #b7791f; --good: #1f8f5f; --warn: #b7791f; --bad: #c53030; --unknown: #8a93a6;
+  --bg: #fbfbfc; --panel: #f4f5f7; --raised: #ffffff; --hover: #eceef1; --line: #e3e5e9; --line-strong: #d3d6dc;
+  --text: #14161a; --text-2: #343841; --muted: #5d636e; --faint: #7a808b;
+  --accent: #008a04; --on-accent: #fff; --good: #008a04; --warn: #b25e09; --bad: #d1352b; --unknown: #8a93a6;
   color-scheme: light;
 }
-:root[data-theme='oled'] { --bg: #000; --panel: #0a0a0a; --line: #1c1c1c; --text: #f0f0f0; --muted: #8c8c8c; }
+:root[data-theme='oled'] { --bg: #000; --panel: #050506; --raised: #0b0b0c; --hover: #141416; --line: #1a1b1e; --line-strong: #24262a; }
 /* Colour-blind safe (Okabe-Ito): blue/orange instead of green/red, so up and down never rely on red vs green */
-:root[data-palette='colourblind'] { --good: #0072b2; --bad: #e69f00; --warn: #f0e442; --accent: #56b4e9; }
-:root[data-theme='light'][data-palette='colourblind'] { --good: #0072b2; --bad: #d55e00; --warn: #a08c00; --accent: #0072b2; }
+:root[data-palette='colourblind'] { --good: #56b4e9; --bad: #e69f00; --warn: #f0e442; --accent: #56b4e9; }
+:root[data-theme='light'][data-palette='colourblind'] { --good: #0072b2; --bad: #d55e00; --warn: #8a6d00; --accent: #0072b2; --on-accent: #fff; }
 
 .skip-link { position: absolute; left: -999px; top: 8px; background: var(--panel); padding: 8px 12px; border-radius: 8px; z-index: 50; }
 .skip-link:focus { left: 8px; }
