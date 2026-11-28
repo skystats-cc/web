@@ -1,5 +1,6 @@
 import { Header } from './components/Header';
 import { StatusBar } from './components/StatusBar';
+import { AnnouncementBar } from './components/AnnouncementBar';
 import { api } from './lib/api';
 import { usePoll } from './lib/usePoll';
 import { usePath } from './lib/router';
@@ -13,6 +14,7 @@ import { FlagsProvider } from './lib/flags';
 import { PrefsProvider } from './lib/prefs';
 
 // Pages load on demand (code splitting); the home page is in the main bundle
+const StaffPage = lazy(() => import('./pages/StaffPage').then((m) => ({ default: m.StaffPage })));
 const PairedPage = lazy(() => import('./pages/PairedPage').then((m) => ({ default: m.PairedPage })));
 const LinkPage = lazy(() => import('./pages/LinkPage').then((m) => ({ default: m.LinkPage })));
 const AlertsPage = lazy(() => import('./pages/AlertsPage').then((m) => ({ default: m.AlertsPage })));
@@ -41,6 +43,7 @@ export function App() {
   let page;
   if (path === '/link') page = <LinkPage />;
   else if (path === '/paired') page = <PairedPage />;
+  else if (path === '/staff') page = <StaffPage />;
   else if (path === '/me') page = <ProfilesPage />;
   else if (path === '/settings') page = <SettingsPage />;
   else if (path === '/alerts') page = <AlertsPage />;
@@ -67,6 +70,7 @@ export function App() {
     <FlagsProvider>
       <a className="skip-link" href="#content">Skip to content</a>
       <StatusBar status={status.data} error={status.error} />
+      <AnnouncementBar />
       <Header />
       <CommandPalette />
       <div id="content">

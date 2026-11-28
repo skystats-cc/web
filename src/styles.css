@@ -427,3 +427,26 @@ input[type=text], input[type=url], input[type=number], input[type=search], input
 .paired-link.on { color: var(--good); }
 .next-steps li { align-items: center; gap: 12px; }
 .paired-side .button, .signup-card .button, .signup-card button { white-space: nowrap; }
+
+/* ---- announcements and the staff panel ---- */
+.announcement { border-bottom: 1px solid var(--line); font-size: 14px; }
+.announcement-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; padding-bottom: 8px; }
+.announcement.level-info { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.announcement.level-warning { background: color-mix(in srgb, var(--warn) 18%, var(--bg)); }
+.announcement.level-critical { background: color-mix(in srgb, var(--bad) 22%, var(--bg)); font-weight: 600; }
+.badge.level-warning { color: var(--warn); }
+.badge.level-critical { color: var(--bad); }
+.staff .tabs { margin-bottom: 16px; }
+.staff .card { margin-bottom: 16px; }
+.grid.stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 16px; }
+.card.stat { display: grid; gap: 4px; margin-bottom: 0; }
+.card.stat strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.wrap-row { flex-wrap: wrap; gap: 8px; align-items: center; }
+.staff-detail h3 { margin: 18px 0 8px; font-size: 15px; }
+.staff-detail .list code { font-size: 12px; }
+table.db td { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+table.data tr.late td { color: var(--warn); }
+.staff { padding-top: 32px; }
+.staff .list .right { text-transform: none; text-align: right; }
+.staff form.row { margin-bottom: 12px; }
+.staff-detail label { font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }

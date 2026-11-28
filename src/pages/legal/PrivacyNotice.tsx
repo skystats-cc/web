@@ -61,6 +61,7 @@ export function PrivacyNotice() {
         <li><strong>Cloudflare</strong> carries traffic to our server and protects it from attacks.</li>
         <li><strong>Mojang</strong> confirms you own your Minecraft account; <strong>Hypixel</strong> receives your UUID when we look up your profiles.</li>
         <li><strong>mc-heads.net</strong> serves player head pictures, so your browser sends it your IP address when a page shows one.</li>
+        <li><strong>SkyStats staff</strong> can see account details to help with support, payments or safety. Every look and every change is logged with who did it.</li>
         <li><strong>Your own webhook</strong>: if you add one, we send your alerts to the address you chose.</li>
         <li><strong>Our error-tracking service</strong> (if switched on) receives crash reports with user ids, IP addresses, cookies and request contents removed.</li>
         <li><strong>Discord</strong> confirms your identity when you connect it, delivers DMs you opted into, and receives what the bot posts when you use it.</li>
