@@ -1,6 +1,6 @@
 // SkyStats service worker: makes the site installable and opens the shell offline.
 // API responses (/v1/*) are never cached, so nobody sees another person's data or stale prices.
-const CACHE = 'skystats-shell-v1';
+const CACHE = 'skystats-shell-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/favicon.svg', '/manifest.webmanifest'])));

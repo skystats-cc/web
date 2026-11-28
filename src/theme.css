@@ -25,7 +25,7 @@ h3 { font-size: 14px; font-weight: 600; }
   padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; z-index: 30;
 }
 .side-brand { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 8px; color: var(--text); font-weight: 700; font-size: 14px; border-radius: 6px; }
-.side-brand img { border-radius: 6px; }
+.side-brand img { border-radius: 0; }
 .side-search {
   display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; margin: 4px 0 8px;
   border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--muted);
@@ -210,7 +210,7 @@ table.data tbody tr:last-child td { border-bottom: 0; }
   padding-top: 36px !important; padding-bottom: 28px !important;
 }
 .footer-logo { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-family: var(--display); font-weight: 800; font-size: 19px; letter-spacing: -0.02em; }
-.footer-logo img { border-radius: 6px; }
+.footer-logo img { border-radius: 0; }
 .footer-brand p { color: var(--muted); font-size: 13px; margin: 12px 0 0; max-width: 240px; }
 .footer-brand .footer-copy { color: var(--faint); margin-top: 18px; }
 .footer-col h2 { font-size: 13px; font-weight: 600; color: var(--text); margin: 4px 0 12px; }
