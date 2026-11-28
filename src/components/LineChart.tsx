@@ -35,7 +35,9 @@ export function LineChart({ points, band, height = 240, log = false, formatValue
       hi = log ? hi * 2 : hi + Math.max(1, Math.abs(hi) * 0.05);
     }
     if (log) lo = Math.max(lo, 1);
-    const x = scale(Math.min(...ts), Math.max(...ts), PAD.left, W - PAD.right);
+    // A single reading has no time span: pin it to the right edge and draw it as a flat line across.
+    const single = points.length === 1;
+    const x = single ? () => W - PAD.right : scale(Math.min(...ts), Math.max(...ts), PAD.left, W - PAD.right);
     const y = scale(lo, hi, height - PAD.bottom, PAD.top, log);
     const yTicks = log ? logTicks(lo, hi) : niceTicks(lo, hi, 4);
     const tMin = Math.min(...ts);
@@ -47,12 +49,16 @@ export function LineChart({ points, band, height = 240, log = false, formatValue
           .map((b) => `L${x(b.t).toFixed(1)},${y(b.lo).toFixed(1)}`)
           .join('')}Z`
       : null;
-    return { x, y, yTicks, xTicks, path: linePath(points, x, y), bandPath };
+    const path = single
+      ? `M${PAD.left},${y(points[0]!.v).toFixed(1)}L${W - PAD.right},${y(points[0]!.v).toFixed(1)}`
+      : linePath(points, x, y);
+    return { x, y, yTicks, xTicks, path, bandPath, single };
   }, [points, band, height, log]);
 
   if (!geo) return <div className="chart-empty muted">No data in this range yet.</div>;
 
   function onMove(e: PointerEvent<SVGSVGElement>) {
+    if (points.length === 1) return setHover(0);
     const rect = svgRef.current!.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * W;
     const t0 = points[0]!.t;
@@ -81,7 +87,7 @@ export function LineChart({ points, band, height = 240, log = false, formatValue
           </g>
         ))}
         {geo.xTicks.map((t, i) => (
-          <text key={i} x={geo.x(t)} y={height - 6} className="tick" textAnchor={i === 0 ? 'start' : i === 3 ? 'end' : 'middle'}>
+          <text key={i} x={geo.x(t)} y={height - 6} className="tick" textAnchor={geo.single || i === 3 ? 'end' : i === 0 ? 'start' : 'middle'}>
             {formatTime(t)}
           </text>
         ))}
@@ -95,6 +101,7 @@ export function LineChart({ points, band, height = 240, log = false, formatValue
           ))}
         {geo.bandPath && <path d={geo.bandPath} className="band" />}
         <path d={geo.path} className="line" />
+        {geo.single && !h && <circle cx={geo.x(points[0]!.t)} cy={geo.y(points[0]!.v)} r={3.5} className="dot-point" />}
         {h && (
           <g>
             <line x1={geo.x(h.t)} x2={geo.x(h.t)} y1={PAD.top} y2={height - PAD.bottom} className="crosshair" />
@@ -103,7 +110,7 @@ export function LineChart({ points, band, height = 240, log = false, formatValue
         )}
       </svg>
       {h && (
-        <figcaption className="chart-tip" style={{ left: `${(geo.x(h.t) / W) * 100}%` }}>
+        <figcaption className="chart-tip" style={{ left: `${(Math.min(geo.x(h.t), W - 70) / W) * 100}%` }}>
           <strong>{formatValue(h.v)}</strong>
           <span>{formatTime(h.t)}</span>
         </figcaption>
