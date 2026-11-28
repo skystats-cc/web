@@ -71,3 +71,17 @@ test('news drawer lists patch notes', async ({ page, isMobile }) => {
   await page.getByRole('button', { name: 'News' }).click();
   await expect(page.getByRole('link', { name: 'SkyBlock 0.23.1' })).toBeVisible();
 });
+
+test('header buttons never wrap onto two lines', async ({ page }) => {
+  for (const width of [1440, 1200, 1000, 800]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/');
+    const tall = await page.evaluate(() =>
+      [...document.querySelectorAll('.topnav a.button, .topnav button, .topnav .navlink')]
+        .filter((e) => (e as HTMLElement).offsetParent && e.getBoundingClientRect().height > 44)
+        .map((e) => e.textContent?.trim()),
+    );
+    expect(tall, `at ${width}px`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});

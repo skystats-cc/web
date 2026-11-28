@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { t } from '../lib/i18n';
 import { NewsDrawer } from './NewsDrawer';
@@ -11,6 +11,26 @@ export function Header() {
   const path = usePath();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
+
+  // Fit the header to the space it really has (names, languages and fonts change widths):
+  // level 0 = everything, 1 = drop the search hint and shorten "Sign in with Discord",
+  // 2 = also fold the page links into the menu. Never wrap or overlap.
+  const inner = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const fit = () => {
+      for (const level of [0, 1, 2]) {
+        el.dataset.fit = String(level);
+        if (level === 2 || el.scrollWidth <= el.clientWidth + 1) break;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    void document.fonts?.ready.then(fit);
+    return () => ro.disconnect();
+  }, [account?.username, loading]);
   const nav = (href: string, label: string) => (
     <Link href={href} className={`navlink ${path === href ? 'active' : ''}`}>
       {label}
@@ -19,7 +39,7 @@ export function Header() {
 
   return (
     <header className="topnav">
-      <div className="wrap topnav-inner">
+      <div className="wrap topnav-inner" ref={inner} data-fit="0">
         <Link href="/" className="brand">
           <img src="/favicon.svg" alt="" width={28} height={28} />
           <span>
@@ -56,8 +76,8 @@ export function Header() {
             </Link>
           ) : (
             <span className="row">
-              <a className="button ghost" href={api.discord.startUrl('login')}>
-                Sign in with Discord
+              <a className="button ghost" href={api.discord.startUrl('login')} title="Sign in with Discord">
+                Sign in<span className="long"> with Discord</span>
               </a>
               <Link href="/link" className="button">
                 Link Minecraft
