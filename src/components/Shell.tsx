@@ -75,10 +75,12 @@ function StatusPill({ status, error }: { status: HypixelStatus | null; error: Er
     }
   }
   return (
-    <a className={`status-pill tone-${tone}`} href="https://status.hypixel.net" target="_blank" rel="noreferrer" role="status" title="Hypixel status (opens status.hypixel.net)">
-      <span className="dot" aria-hidden />
-      {text}
-    </a>
+    <span role="status" className="status-wrap">
+      <a className={`status-pill tone-${tone}`} href="https://status.hypixel.net" target="_blank" rel="noreferrer" title="Hypixel status (opens status.hypixel.net)">
+        <span className="dot" aria-hidden />
+        {text}
+      </a>
+    </span>
   );
 }
 

@@ -9,7 +9,7 @@
   --text: #f5f6f7;
   --text-2: #d0d6e0;
   --muted: #8b9099;
-  --faint: #6b7078;
+  --faint: #868b94;
   --accent: #00c805;
   --on-accent: #000;
   --good: #00c805;
@@ -341,8 +341,8 @@ a.badge { text-decoration: none; }
 /* ---- phase 7: themes, palettes, palette/drawer, skeletons, mobile nav ---- */
 :root[data-theme='light'] {
   --bg: #fbfbfc; --panel: #f4f5f7; --raised: #ffffff; --hover: #eceef1; --line: #e3e5e9; --line-strong: #d3d6dc;
-  --text: #14161a; --text-2: #343841; --muted: #5d636e; --faint: #7a808b;
-  --accent: #008a04; --on-accent: #fff; --good: #008a04; --warn: #b25e09; --bad: #d1352b; --unknown: #8a93a6;
+  --text: #14161a; --text-2: #343841; --muted: #5d636e; --faint: #666c77;
+  --accent: #007a03; --on-accent: #fff; --good: #007a03; --warn: #b25e09; --bad: #d1352b; --unknown: #8a93a6;
   color-scheme: light;
 }
 :root[data-theme='oled'] { --bg: #000; --panel: #050506; --raised: #0b0b0c; --hover: #141416; --line: #1a1b1e; --line-strong: #24262a; }

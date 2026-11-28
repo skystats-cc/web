@@ -8,7 +8,8 @@ body { font-size: 14px; background: var(--bg); color: var(--text); -webkit-font-
 a { color: var(--text-2); text-decoration: none; }
 a:hover { color: var(--text); }
 p a, .muted a, .small a, li a:not(.button):not(.side-link), .notice a, .lede a { color: var(--accent); }
-p a:hover, .muted a:hover, .small a:hover { text-decoration: underline; }
+p a, .muted a, .small a, .notice a, .lede a, li a:not(.button):not(.side-link) { text-decoration: underline; text-underline-offset: 2px; }
+.footer nav a { text-decoration: none; }
 h1, h2, h3 { letter-spacing: -0.01em; }
 h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
 h3 { font-size: 14px; font-weight: 600; }
