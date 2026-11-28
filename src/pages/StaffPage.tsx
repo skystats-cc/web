@@ -5,11 +5,12 @@ import { coins } from '../lib/format';
 import { Link, useQueryParam } from '../lib/router';
 import { useSession } from '../lib/session';
 import { useIsStaff } from '../lib/staff';
+import { ServerTab } from './staff/ServerTab';
 
 type Row = Record<string, unknown>;
-const TABS = ['overview', 'users', 'announcements', 'database', 'flags'] as const;
+const TABS = ['overview', 'server', 'users', 'announcements', 'database', 'flags'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', users: 'Players', announcements: 'Announcements', database: 'Database', flags: 'Flags & jobs' };
+const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', server: 'Server', users: 'Players', announcements: 'Announcements', database: 'Database', flags: 'Flags & jobs' };
 
 const when = (v: unknown) => (v ? new Date(String(v)).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const errText = (e: unknown) => (e instanceof SkystatsApiError ? e.message : 'Something went wrong');
@@ -53,6 +54,7 @@ export function StaffPage() {
         ))}
       </div>
       {tab === 'overview' && <Overview />}
+      {tab === 'server' && <ServerTab />}
       {tab === 'users' && <Players />}
       {tab === 'announcements' && <Announcements />}
       {tab === 'database' && <Database />}
