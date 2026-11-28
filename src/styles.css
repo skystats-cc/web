@@ -450,3 +450,23 @@ table.data tr.late td { color: var(--warn); }
 .staff .list .right { text-transform: none; text-align: right; }
 .staff form.row { margin-bottom: 12px; }
 .staff-detail label { font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- staff server dashboard ---- */
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 2px 0; }
+.meter span { display: block; height: 100%; background: var(--good); border-radius: 3px; }
+.stat.tone-warn .meter span { background: var(--warn); }
+.stat.tone-bad .meter span { background: var(--bad); }
+.stat.tone-warn strong { color: var(--warn); }
+.stat.tone-bad strong { color: var(--bad); }
+.grid.charts-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.grid.charts-2 .card { margin-bottom: 0; }
+.grid.charts-2 + .grid.charts-2 { margin-top: 16px; }
+.grid.charts-2 h2 { font-size: 15px; }
+
+.grid.stats.server-stats { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.server-charts { display: grid; gap: 16px; margin-bottom: 16px; }
+.server-charts .card { margin-bottom: 0; }
+.server-charts h2 { font-size: 15px; }
+/* Staff tabs scroll sideways on narrow screens instead of wrapping */
+.staff .segmented.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; width: max-content; }
+.staff .segmented.tabs button { white-space: nowrap; flex-shrink: 0; }
