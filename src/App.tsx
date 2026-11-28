@@ -1,5 +1,5 @@
-import { Header } from './components/Header';
-import { StatusBar } from './components/StatusBar';
+import { Footer } from './components/Footer';
+import { Shell } from './components/Shell';
 import { AnnouncementBar } from './components/AnnouncementBar';
 import { api } from './lib/api';
 import { usePoll } from './lib/usePoll';
@@ -69,26 +69,14 @@ export function App() {
     <SessionProvider>
     <FlagsProvider>
       <a className="skip-link" href="#content">Skip to content</a>
-      <StatusBar status={status.data} error={status.error} />
-      <AnnouncementBar />
-      <Header />
       <CommandPalette />
-      <div id="content">
-        <Suspense fallback={<PageSkeleton />}>{page}</Suspense>
-      </div>
-      <footer className="wrap footer">
-        <nav className="row">
-          <Link href="/pricing">Plans</Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/cookies">Cookies</Link>
-          <Link href="/terms">Terms</Link>
-          <Link href="/developers">Developers</Link>
-        </nav>
-        <p>
-          Not affiliated with Hypixel. Not an official Minecraft service; not approved by or associated with Mojang or Microsoft. Status
-          data from status.hypixel.net.
-        </p>
-      </footer>
+      <Shell status={status}>
+        <AnnouncementBar />
+        <div id="content">
+          <Suspense fallback={<PageSkeleton />}>{page}</Suspense>
+        </div>
+        <Footer />
+      </Shell>
     </FlagsProvider>
     </SessionProvider>
     </PrefsProvider>

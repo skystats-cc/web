@@ -46,10 +46,19 @@ export function MoneyCard({ profiles }: { profiles: Profile[] }) {
   const short = range === '1d' || range === '7d';
 
   return (
-    <section className="card money">
-      <div className="card-head">
-        <h2>Coins over time</h2>
-        <div className="row">
+    <section className="money money-hero" aria-label="Coins over time">
+      <div className="hero-top">
+        <div>
+          <h2 className="hero-label">Coins over time · purse and banks</h2>
+          <div className="hero-number">
+            {coins(last)}
+            <span className="unit">coins</span>
+          </div>
+          <div className={`hero-delta ${change !== null && change < 0 ? 'neg' : 'pos'}`}>
+            {change === null ? '—' : `${change >= 0 ? '+' : ''}${coins(change)}`} <span className="muted">· past {range}</span>
+          </div>
+        </div>
+        <div className="hero-controls">
           {profiles.length > 1 && (
             <select value={profileId} onChange={(e) => setProfileId(e.target.value)} aria-label="Profile">
               {profiles.map((p) => (
@@ -59,35 +68,6 @@ export function MoneyCard({ profiles }: { profiles: Profile[] }) {
               ))}
             </select>
           )}
-          <div className="segmented" role="group" aria-label="Range">
-            {RANGES.map((r) => (
-              <button key={r} className={r === range ? 'on' : ''} onClick={() => setRange(r)}>
-                {r}
-              </button>
-            ))}
-          </div>
-          <label className="switch small">
-            <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} />
-            <span className="slider" aria-hidden />
-            Log
-          </label>
-        </div>
-      </div>
-
-      <div className="stats">
-        <div>
-          <span className="label">Now</span>
-          <span className="value">{coins(last)}</span>
-        </div>
-        <div>
-          <span className="label">Change ({range})</span>
-          <span className={`value ${change !== null && change < 0 ? 'neg' : 'pos'}`}>
-            {change === null ? '—' : `${change >= 0 ? '+' : ''}${coins(change)}`}
-          </span>
-        </div>
-        <div>
-          <span className="label">Kept by your plan</span>
-          <span className="value">{data ? (data.retentionDays === null ? 'All time' : `${data.retentionDays} days`) : '—'}</span>
         </div>
       </div>
 
@@ -104,6 +84,23 @@ export function MoneyCard({ profiles }: { profiles: Profile[] }) {
           label={`Total coins (purse and banks) over ${range}`}
         />
       )}
+
+      <div className="hero-ranges">
+        <div className="segmented" role="group" aria-label="Range">
+          {RANGES.map((r) => (
+            <button key={r} className={r === range ? 'on' : ''} aria-pressed={r === range} onClick={() => setRange(r)}>
+              {r.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <span className="grow" />
+        <label className="switch small">
+          <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} />
+          <span className="slider" aria-hidden />
+          Log
+        </label>
+        <span className="muted small">Kept by your plan: {data ? (data.retentionDays === null ? 'all time' : `${data.retentionDays} days`) : '—'}</span>
+      </div>
 
       <p className="muted small">
         Recorded by the SkyStats mod while you play. Purse, personal bank and shared bank added together.

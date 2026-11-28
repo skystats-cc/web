@@ -82,25 +82,36 @@ export function ItemPage({ id }: { id: string }) {
         )}
       </section>
 
-      <section className="card">
-        <div className="stats four">
-          <div><span className="label">Instabuy</span><span className="value">{coins(p.buyPrice)}</span></div>
-          <div><span className="label">Instasell</span><span className="value">{coins(p.sellPrice)}</span></div>
-          <div><span className="label">Spread</span><span className="value">{coins(p.margin)}</span></div>
-          <div><span className="label">Weekly volume</span><span className="value">{coins(Math.min(p.buyMovingWeek, p.sellMovingWeek))}</span></div>
-        </div>
-        <div className="card-head" style={{ marginTop: 16 }}>
-          <div className="segmented">
-            {(['buy', 'sell'] as const).map((s) => (
-              <button key={s} className={s === side ? 'on' : ''} onClick={() => setSide(s)}>{s === 'buy' ? 'Instabuy' : 'Instasell'}</button>
-            ))}
-          </div>
-          <div className="segmented">
-            {RANGES.map(([label, d]) => (
-              <button key={label} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>{label}</button>
-            ))}
-          </div>
-        </div>
+      <section className="money-hero" aria-label="Price">
+        {(() => {
+          const now = side === 'buy' ? p.buyPrice : p.sellPrice;
+          const start = points[0]?.v;
+          const delta = start ? now - start : null;
+          return (
+            <div className="hero-top">
+              <div>
+                <div className="hero-label">{side === 'buy' ? 'Instabuy price' : 'Instasell price'}</div>
+                <div className="hero-number">
+                  {coins(now)}
+                  <span className="unit">coins</span>
+                </div>
+                <div className={`hero-delta ${delta !== null && delta < 0 ? 'neg' : 'pos'}`}>
+                  {delta === null ? '—' : `${delta >= 0 ? '+' : ''}${coins(delta)} (${delta >= 0 ? '+' : ''}${((delta / start!) * 100).toFixed(2)}%)`}{' '}
+                  <span className="muted">· past {rangeKey}</span>
+                </div>
+              </div>
+              <div className="hero-controls">
+                <div className="segmented" role="group" aria-label="Price side">
+                  {(['buy', 'sell'] as const).map((x) => (
+                    <button key={x} className={x === side ? 'on' : ''} aria-pressed={x === side} onClick={() => setSide(x)}>
+                      {x === 'buy' ? 'Instabuy' : 'Instasell'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         <LineChart
           points={points}
           markers={markers}
@@ -108,17 +119,38 @@ export function ItemPage({ id }: { id: string }) {
           formatTime={(t) => (days <= 1 ? timeFmt.format(t) : dateFmt.format(t))}
           label={`${p.name} ${side === 'buy' ? 'instabuy' : 'instasell'} price`}
         />
-        <p className="muted small">Snapshots every 2 hours. Dashed lines mark SkyBlock updates.</p>
+        <div className="hero-ranges">
+          <div className="segmented" role="group" aria-label="Range">
+            {RANGES.map(([label, d]) => (
+              <button key={label} className={d === days ? 'on' : ''} aria-pressed={d === days} onClick={() => setDays(d)}>
+                {label.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <span className="grow" />
+          <span className="muted small">Snapshots every 2 hours. Dashed lines mark SkyBlock updates.</span>
+        </div>
       </section>
 
-      {auction && auction.lowestBin !== null && (
-        <section className="card">
-          <h2>Auction house</h2>
-          <p>Lowest BIN <strong>{coins(auction.lowestBin)}</strong> · {auction.listings} listings</p>
-        </section>
-      )}
+      <section aria-labelledby="key-stats">
+        <h2 id="key-stats" style={{ marginTop: 28 }}>Key statistics</h2>
+        <div className="key-stats">
+          <div><div className="k">Instabuy</div><div className="v">{coins(p.buyPrice)}</div></div>
+          <div><div className="k">Instasell</div><div className="v">{coins(p.sellPrice)}</div></div>
+          <div><div className="k">Spread</div><div className="v">{coins(p.margin)}</div></div>
+          <div><div className="k">Weekly volume</div><div className="v">{coins(Math.min(p.buyMovingWeek, p.sellMovingWeek))}</div></div>
+          <div><div className="k">Bought this week</div><div className="v">{coins(p.buyMovingWeek)}</div></div>
+          <div><div className="k">Sold this week</div><div className="v">{coins(p.sellMovingWeek)}</div></div>
+          {auction && auction.lowestBin !== null && (
+            <>
+              <div><div className="k">Lowest BIN</div><div className="v">{coins(auction.lowestBin)}</div></div>
+              <div><div className="k">AH listings</div><div className="v">{auction.listings}</div></div>
+            </>
+          )}
+        </div>
+      </section>
 
-      <div className="grid two">
+      <div className="grid two" style={{ marginTop: 24 }}>
         <DepthCard id={id} />
         <SpreadCard id={id} />
         <SeasonalityCard id={id} />

@@ -15,6 +15,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/manrope": "^5.3.0",
     "@skystats/api-client": "github:skystats-cc/api-spec#v0.11.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
