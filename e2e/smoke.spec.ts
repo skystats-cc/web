@@ -108,3 +108,13 @@ test('Discord sign-up: pair Minecraft, then the paired screen', async ({ page })
   await expect(page).toHaveURL(/\/paired\?via=minecraft&discord=1/, { timeout: 8000 });
   await expect(page.getByRole('heading', { name: 'All paired' })).toBeVisible();
 });
+
+test('staff panel is hidden from players without the staff role', async ({ page }) => {
+  await page.route('**/v1/me/staff', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"staff":false}' }));
+  await page.route('**/v1/me', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ uuid: '0123456789abcdef0123456789abcdef', username: 'Tester', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() }) }),
+  );
+  await page.goto('/staff');
+  await expect(page.getByText('Page not found')).toBeVisible();
+  await expect(page.locator('#main-nav').getByText('Staff')).toHaveCount(0);
+});

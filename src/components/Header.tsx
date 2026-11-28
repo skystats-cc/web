@@ -5,9 +5,11 @@ import { NewsDrawer } from './NewsDrawer';
 import { avatarUrl } from '../lib/format';
 import { Link, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
+import { useIsStaff } from '../lib/staff';
 
 export function Header() {
   const { account, pending, loading } = useSession();
+  const staff = useIsStaff();
   const path = usePath();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
@@ -30,7 +32,7 @@ export function Header() {
     ro.observe(el);
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
-  }, [account?.username, pending?.discordUsername, loading]);
+  }, [account?.username, pending?.discordUsername, loading, staff]);
   const nav = (href: string, label: string) => (
     <Link href={href} className={`navlink ${path === href ? 'active' : ''}`}>
       {label}
@@ -59,6 +61,7 @@ export function Header() {
           {account && nav('/alerts', t('nav.alerts'))}
           {nav('/pricing', t('nav.plans'))}
           {nav('/settings', t('nav.settings'))}
+          {staff && nav('/staff', 'Staff')}
         </nav>
         <div className="account row">
           <button
