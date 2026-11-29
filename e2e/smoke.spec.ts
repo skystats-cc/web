@@ -9,6 +9,8 @@ async function mockApi(page: Page) {
         return json({ indicator: 'none', description: 'All systems operational', components: [], incidents: [], checkedAt: new Date().toISOString() });
       case '/v1/me':
         return json({ error: 'unauthorized', message: 'Sign in required' }, 401);
+      case '/v1/api/status':
+        return json({ api: 'ok', version: null, upstream: null, docs: '' });
       case '/v1/news':
         return json({ news: [{ id: 'https://hypixel.net/threads/1', title: 'SkyBlock 0.23.1', publishedAt: new Date().toISOString() }] });
       default:
@@ -49,6 +51,21 @@ test('status page shows SkyStats and Hypixel components', async ({ page }) => {
   await page.goto('/status');
   await expect(page.getByRole('status')).toHaveText('All systems operational');
   await expect(page.getByRole('region', { name: 'SkyStats' }).getByText('Database')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Public API response time' })).toContainText(/\d+ ms/);
+});
+
+test('a paid account can theme the site', async ({ page }) => {
+  const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
+  await page.route('**/v1/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(account) }));
+  await page.route('**/v1/me/privacy', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/v1/me/entitlement', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tier: 'max', status: 'comp', currentPeriodEnd: null, cancelAtPeriodEnd: false, graceUntil: null, retentionDays: null, features: [] }) }),
+  );
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Ocean' }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#2bb3ff');
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#2bb3ff');
 });
 
 test('removed pages fall back to the home page', async ({ page }) => {

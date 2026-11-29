@@ -15,8 +15,8 @@ export function PageSkeleton() {
     <main className="wrap" style={{ paddingTop: 40 }}>
       <div className="sk sk-title" />
       <div className="grid">
-        <div className="card"><Skeleton chart /></div>
-        <div className="card"><Skeleton lines={5} /></div>
+        <div className="ui-card"><Skeleton chart /></div>
+        <div className="ui-card"><Skeleton lines={5} /></div>
       </div>
     </main>
   );

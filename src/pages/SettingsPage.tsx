@@ -2,7 +2,9 @@ import type { Entitlement, PrivacySettings } from '@skystats/api-client';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { Link, navigate } from '../lib/router';
+import { ThemePicker } from '../components/ThemePicker';
 import { useSession } from '../lib/session';
+import { Button, Card, Notice, PageHeader } from '../ui';
 
 const FIELDS: { key: keyof PrivacySettings; title: string; help: string }[] = [
   { key: 'trackingEnabled', title: 'Record my money history', help: 'The SkyStats mod sends your purse and bank while you play. Turn this off to stop recording.' },
@@ -34,10 +36,9 @@ export function SettingsPage() {
   if (!account) {
     return (
       <main className="wrap narrow">
-        <section className="card center">
-          <h2>Sign in to change your privacy settings</h2>
-          <Link href="/link" className="button">Link Minecraft</Link>
-        </section>
+        <Card center title="Sign in to change your privacy settings">
+          <Button href="/link">Link Minecraft</Button>
+        </Card>
       </main>
     );
   }
@@ -76,13 +77,13 @@ export function SettingsPage() {
 
   return (
     <main className="wrap narrow">
-      <h1 className="page-title">Settings, privacy and data</h1>
-      <p className="muted">
-        Everything that shares your data is off until you turn it on. Read the <Link href="/privacy">privacy notice</Link> to see what we keep and why.
-      </p>
-      {error && <p className="error">{error}</p>}
+      <PageHeader
+        title="Settings, privacy and data"
+        lede={<>Everything that shares your data is off until you turn it on. Read the <Link href="/privacy">privacy notice</Link> to see what we keep and why.</>}
+      />
+      {error && <Notice tone="bad">{error}</Notice>}
 
-      <section className="card">
+      <Card title="Privacy">
         <ul className="settings">
           {FIELDS.map((f) => (
             <li key={f.key}>
@@ -98,34 +99,32 @@ export function SettingsPage() {
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
+
+      <ThemePicker />
 
       {plan && plan.tier !== 'free' && (
-        <section className="card">
-          <h2>Billing</h2>
+        <Card title="Billing">
           <p className="muted small">You&rsquo;re on <span className="cap">{plan.tier}</span>. Change or cancel your plan and see invoices in the Stripe billing portal.</p>
-          <button onClick={() => void openBillingPortal()}>Manage billing</button>
-        </section>
+          <Button onClick={() => void openBillingPortal()}>Manage billing</Button>
+        </Card>
       )}
 
-      <section className="card">
-        <h2>Sign out</h2>
+      <Card title="Sign out">
         <p className="muted small">Signs this browser out of {account.username}.</p>
-        <button className="ghost" onClick={() => void logout().then(() => navigate('/'))}>
+        <Button variant="secondary" onClick={() => void logout().then(() => navigate('/'))}>
           Sign out
-        </button>
-      </section>
+        </Button>
+      </Card>
 
-      <section className="card">
-        <h2>Download your data</h2>
+      <Card title="Download your data">
         <p className="muted small">A JSON file with your account, profiles, money history, sessions, plan and the log of privacy changes. Free on every plan.</p>
-        <a className="button" href="/v1/me/export" download>
+        <Button href="/v1/me/export" download>
           Download my data
-        </a>
-      </section>
+        </Button>
+      </Card>
 
-      <section className="card danger">
-        <h2>Delete my account</h2>
+      <Card variant="danger" title="Delete my account">
         <p className="muted small">
           This removes your account, money history and co-op data from SkyStats straight away, and cancels any paid plan.
           It can&rsquo;t be undone. Stripe keeps invoices for as long as tax law requires.
@@ -134,10 +133,10 @@ export function SettingsPage() {
           Type <code>DELETE</code> to confirm
           <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
         </label>
-        <button className="danger" disabled={confirm !== 'DELETE' || deleting} onClick={() => void deleteAccount()}>
+        <Button variant="danger" disabled={confirm !== 'DELETE' || deleting} onClick={() => void deleteAccount()}>
           {deleting ? 'Deleting…' : 'Delete my account'}
-        </button>
-      </section>
+        </Button>
+      </Card>
     </main>
   );
 }

@@ -5,6 +5,7 @@ import { avatarUrl } from '../lib/format';
 import { statusHref } from '../lib/links';
 import { Link, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
+import { Button } from '../ui';
 import { skyblockComponent, toneFor, type Tone } from '../lib/status';
 
 // ---------------------------------------------------------------- icons (stroke, 15px, decorative)
@@ -121,12 +122,10 @@ export function Shell({ status, children }: { status: { data: HypixelStatus | nu
             </Link>
           ) : (
             <div className="side-signin">
-              <Link href="/link" className="button">
-                Link Minecraft
-              </Link>
-              <a className="button ghost" href={api.discord.startUrl('login')}>
+              <Button href="/link">Link Minecraft</Button>
+              <Button variant="secondary" href={api.discord.startUrl('login')}>
                 Continue with Discord
-              </a>
+              </Button>
             </div>
           )}
         </div>
@@ -143,9 +142,9 @@ export function Shell({ status, children }: { status: { data: HypixelStatus | nu
           <span className="grow" />
           <StatusPill status={status.data} error={status.error} />
           {!account && !pending && !loading && (
-            <Link href="/link" className="button small topbar-cta">
+            <Button size="sm" href="/link" className="topbar-cta">
               Link Minecraft
-            </Link>
+            </Button>
           )}
         </header>
         {children}

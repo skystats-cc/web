@@ -3,6 +3,7 @@ import { StoreButtons } from '../components/StoreButtons';
 import { api } from '../lib/api';
 import { Link } from '../lib/router';
 import { useSession } from '../lib/session';
+import { Badge, Button, Card, Row, Section } from '../ui';
 
 const COMING = [
   { title: 'Money tracking', text: 'Your purse and bank over time, recorded by the mod while you play.' },
@@ -28,44 +29,40 @@ export function HomePage() {
           <p className="lede">
             A Fabric mod and a website that track your coins, your co-op and the bazaar. We&rsquo;re rebuilding it from the ground up.
           </p>
-          <div className="row">
-            <Link href="/download" className="button big">
-              Download the mod
-            </Link>
+          <Row>
+            <Button size="lg" href="/download">Download the mod</Button>
             {signedOut && (
-              <a className="button big ghost" href={api.discord.startUrl('login')}>
+              <Button size="lg" variant="secondary" href={api.discord.startUrl('login')}>
                 Continue with Discord
-              </a>
+              </Button>
             )}
-            <StoreButtons />
-          </div>
+            <StoreButtons size="lg" />
+          </Row>
         </section>
 
-        <section aria-labelledby="coming-h">
-          <h2 id="coming-h" className="section-title">What&rsquo;s coming</h2>
+        <Section title="What’s coming" id="coming-h">
           <div className="feature-grid">
             {COMING.map((f) => (
-              <div key={f.title} className="card feature">
-                <span className="chip soon">Coming soon</span>
+              <Card key={f.title} className="feature">
+                <Badge tone="brand">Coming soon</Badge>
                 <strong>{f.title}</strong>
                 <p className="muted small">{f.text}</p>
-              </div>
+              </Card>
             ))}
           </div>
-        </section>
+        </Section>
 
-        <section aria-labelledby="how-h">
-          <h2 id="how-h" className="section-title">How it works</h2>
+        <Section title="How it works" id="how-h">
           <ol className="steps-row">
             {STEPS.map((s, i) => (
-              <li key={s.title} className="card">
+              <li key={s.title} className="ui-card">
                 <span className="step-num" aria-hidden>{i + 1}</span>
                 <strong>{s.title}</strong>
                 <p className="muted small">{s.text}</p>
               </li>
             ))}
           </ol>
-        </section>
+        </Section>
 
         {signedOut && (
           <p className="muted small home-link">

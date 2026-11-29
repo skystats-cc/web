@@ -4,6 +4,7 @@ import { Footer } from './components/Footer';
 import { Shell } from './components/Shell';
 import { PageSkeleton } from './components/Skeleton';
 import { api } from './lib/api';
+import { AccountThemeProvider } from './lib/accountTheme';
 import { onStatusHost } from './lib/links';
 import { PrefsProvider } from './lib/prefs';
 import { usePath } from './lib/router';
@@ -52,6 +53,7 @@ function Site({ path }: { path: string }) {
   return (
     <PrefsProvider>
       <SessionProvider>
+        <AccountThemeProvider>
         <a className="skip-link" href="#content">Skip to content</a>
         <Shell status={status}>
           <AnnouncementBar />
@@ -60,6 +62,7 @@ function Site({ path }: { path: string }) {
           </div>
           <Footer />
         </Shell>
+        </AccountThemeProvider>
       </SessionProvider>
     </PrefsProvider>
   );

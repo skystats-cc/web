@@ -2,6 +2,7 @@ import type { NewsItem } from '@skystats/api-client';
 import { useEffect, useState } from 'react';
 import { CHANGELOG } from '../content/changelog';
 import { api } from '../lib/api';
+import { Card } from '../ui';
 
 const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const fmt = (iso: string) => dateFmt.format(new Date(iso));
@@ -9,8 +10,7 @@ const fmt = (iso: string) => dateFmt.format(new Date(iso));
 /** What changed on SkyStats (hand-written, src/content/changelog.ts) */
 export function ChangelogCard({ limit = 4 }: { limit?: number }) {
   return (
-    <section className="card feed" aria-labelledby="changelog-h">
-      <h2 id="changelog-h">Changelog</h2>
+    <Card title="Changelog" className="feed">
       <ol className="feed-list">
         {CHANGELOG.slice(0, limit).map((e) => (
           <li key={e.date + e.title}>
@@ -26,7 +26,7 @@ export function ChangelogCard({ limit = 4 }: { limit?: number }) {
           </li>
         ))}
       </ol>
-    </section>
+    </Card>
   );
 }
 
@@ -37,8 +37,7 @@ export function SkyblockUpdatesCard({ limit = 6 }: { limit?: number }) {
     api.news().then((r) => setNews(r.news)).catch(() => setNews([]));
   }, []);
   return (
-    <section className="card feed" aria-labelledby="sb-news-h">
-      <h2 id="sb-news-h">SkyBlock updates</h2>
+    <Card title="SkyBlock updates" className="feed">
       {news === null ? (
         <p className="muted small">Loading…</p>
       ) : news.length === 0 ? (
@@ -56,6 +55,6 @@ export function SkyblockUpdatesCard({ limit = 6 }: { limit?: number }) {
         </ol>
       )}
       <p className="muted tiny-note">From the Hypixel forums. SkyStats isn&rsquo;t affiliated with Hypixel.</p>
-    </section>
+    </Card>
   );
 }

@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { avatarUrl } from '../lib/format';
 import { Link } from '../lib/router';
 import { useSession } from '../lib/session';
+import { Button, Card, List, ListItem, Notice } from '../ui';
 
 interface DiscordState {
   linked: boolean;
@@ -28,10 +29,9 @@ export function PairedPage() {
   if (!account)
     return (
       <main className="wrap narrow">
-        <section className="card center">
-          <h2>Nothing paired in this browser yet</h2>
-          <Link href="/link" className="button">Link Minecraft</Link>
-        </section>
+        <Card center title="Nothing paired in this browser yet">
+          <Button href="/link">Link Minecraft</Button>
+        </Card>
       </main>
     );
 
@@ -53,7 +53,7 @@ export function PairedPage() {
           : `This browser is signed in as ${account.username}.`}
       </p>
 
-      <section className="card paired-pair">
+      <Card className="paired-pair" label="Your linked accounts">
         <div className="paired-side">
           <img className="avatar-lg" src={avatarUrl(account.uuid, 64)} alt="" width={64} height={64} />
           <strong>{account.username}</strong>
@@ -78,39 +78,37 @@ export function PairedPage() {
               <span className="initial-mark big dim" aria-hidden>?</span>
               <strong>Discord</strong>
               <span className="muted small">Optional</span>
-              <a className="button ghost tiny" href={api.discord.startUrl('link')}>Connect Discord</a>
+              <Button variant="secondary" size="sm" href={api.discord.startUrl('link')}>Connect Discord</Button>
             </>
           )}
         </div>
-      </section>
+      </Card>
 
       {discordBlocked && (
-        <p className="notice small">
+        <Notice tone="warn">
           Your Discord account is already connected to another Minecraft account. Connecting more than one needs Pro or Max, so
           we paired Minecraft on its own. You can change this any time in <Link href="/settings">Settings</Link>.
-        </p>
+        </Notice>
       )}
 
-      <section className="card">
-        <h2>Next steps</h2>
-        <ul className="list next-steps">
-          <li>
+      <Card title="Next steps">
+        <List>
+          <ListItem>
             <span>
               <strong>Play with the SkyStats mod on.</strong> Your coins are recorded while you play; the first chart appears after a
               few minutes in SkyBlock.
             </span>
-          </li>
+          </ListItem>
           {both && (
-            <li>
+            <ListItem>
               <span><strong>Use the bot:</strong> <code>/me</code>, <code>/bz</code> and <code>/alerts</code> in Discord now know who you are.</span>
-            </li>
+            </ListItem>
           )}
-          <li>
+          <ListItem trailing={<Button variant="secondary" size="sm" href="/settings">Settings</Button>}>
             <span><strong>Check your privacy settings.</strong> Everything public is off until you turn it on.</span>
-            <Link href="/settings" className="button ghost tiny right">Settings</Link>
-          </li>
-        </ul>
-      </section>
+          </ListItem>
+        </List>
+      </Card>
     </main>
   );
 }

@@ -1,20 +1,12 @@
 import { LINKS } from '../lib/links';
+import { Button } from '../ui';
 
 /** Modrinth and CurseForge buttons; each appears once its URL is set in lib/links.ts */
-export function StoreButtons() {
-  if (!LINKS.modrinth && !LINKS.curseforge) return null;
+export function StoreButtons({ size = 'md' }: { size?: 'md' | 'lg' }) {
   return (
     <>
-      {LINKS.modrinth && (
-        <a className="button ghost" href={LINKS.modrinth} target="_blank" rel="noreferrer">
-          Modrinth
-        </a>
-      )}
-      {LINKS.curseforge && (
-        <a className="button ghost" href={LINKS.curseforge} target="_blank" rel="noreferrer">
-          CurseForge
-        </a>
-      )}
+      {LINKS.modrinth && <Button variant="secondary" size={size} href={LINKS.modrinth} external>Modrinth</Button>}
+      {LINKS.curseforge && <Button variant="secondary" size={size} href={LINKS.curseforge} external>CurseForge</Button>}
     </>
   );
 }
