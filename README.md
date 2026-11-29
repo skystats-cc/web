@@ -1,6 +1,10 @@
 # skystats web
 
-The skystats.cc website, stripped back to a clean base: the home page (Hypixel status), sign-in (**Link Minecraft** pairing with the mod, or **Continue with Discord**), account settings (privacy, billing portal, data export, delete, sign out) and the legal pages. Feature pages (bazaar, methods, profiles, developers and so on) are being rebuilt; the old versions are in git history before this change.
+The skystats.cc website: the home page (changelog and SkyBlock updates on the right), **/download** (mod jars from the latest GitHub release of `skystats-cc/mod`), the status page (served on **status.skystats.cc**, or `/status` locally), sign-in (**Link Minecraft** or **Continue with Discord**), settings and the legal pages. Feature pages are being rebuilt; older versions are in git history.
+
+- Changelog entries live in `src/content/changelog.ts`.
+- Modrinth and CurseForge buttons appear once their URLs are set in `src/lib/links.ts`.
+- status.skystats.cc needs a Cloudflare tunnel hostname pointing at this container; Caddy already serves every host.
 
 **Stack:** Vite · React 19 · TypeScript · `@skystats/api-client` (typed client from `api-spec`) · Caddy (production)
 

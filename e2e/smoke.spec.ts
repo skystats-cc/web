@@ -9,17 +9,46 @@ async function mockApi(page: Page) {
         return json({ indicator: 'none', description: 'All systems operational', components: [], incidents: [], checkedAt: new Date().toISOString() });
       case '/v1/me':
         return json({ error: 'unauthorized', message: 'Sign in required' }, 401);
+      case '/v1/news':
+        return json({ news: [{ id: 'https://hypixel.net/threads/1', title: 'SkyBlock 0.23.1', publishedAt: new Date().toISOString() }] });
       default:
         return json({ error: 'not_found', message: 'mocked' }, 404);
     }
   });
 }
 
-test.beforeEach(async ({ page }) => mockApi(page));
+const release = {
+  tag_name: 'v0.1.0', html_url: 'https://github.com/skystats-cc/mod/releases/tag/v0.1.0', published_at: '2026-11-29T10:00:00Z', body: '', draft: false, prerelease: false,
+  assets: [
+    { name: 'skystats-0.1.0+26.2.jar', browser_download_url: 'https://github.com/skystats-cc/mod/releases/download/v0.1.0/skystats-0.1.0+26.2.jar', size: 250_000 },
+    { name: 'skystats-0.1.0+26.3.jar', browser_download_url: 'https://github.com/skystats-cc/mod/releases/download/v0.1.0/skystats-0.1.0+26.3.jar', size: 250_000 },
+  ],
+};
 
-test('home page shows Hypixel status', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
+  await mockApi(page);
+  await page.route(/\/(healthz|readyz)$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+  await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([release]) }));
+});
+
+test('home page shows the changelog and SkyBlock updates', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('All systems operational').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Changelog' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'SkyBlock 0.23.1' })).toBeVisible();
+  await expect(page.getByText('SkyBlock is up').first()).toBeVisible();
+});
+
+test('download page lists a jar per Minecraft version', async ({ page }) => {
+  await page.goto('/download');
+  await expect(page.getByRole('heading', { name: 'Version 0.1.0' })).toBeVisible();
+  await expect(page.getByText('Minecraft 26.3')).toBeVisible();
+  await expect(page.getByText('Minecraft 26.2')).toBeVisible();
+});
+
+test('status page shows SkyStats and Hypixel components', async ({ page }) => {
+  await page.goto('/status');
+  await expect(page.getByRole('status')).toHaveText('All systems operational');
+  await expect(page.getByRole('region', { name: 'SkyStats' }).getByText('Database')).toBeVisible();
 });
 
 test('removed pages fall back to the home page', async ({ page }) => {

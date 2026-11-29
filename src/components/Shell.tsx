@@ -2,6 +2,7 @@ import type { HypixelStatus } from '@skystats/api-client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
 import { avatarUrl } from '../lib/format';
+import { statusHref } from '../lib/links';
 import { Link, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { skyblockComponent, toneFor, type Tone } from '../lib/status';
@@ -9,6 +10,8 @@ import { skyblockComponent, toneFor, type Tone } from '../lib/status';
 // ---------------------------------------------------------------- icons (stroke, 15px, decorative)
 const I = {
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  status: 'M3 12h4l3-8 4 16 3-8h4',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   menu: 'M4 7h16M4 12h16M4 17h16',
 };
@@ -21,6 +24,7 @@ function Icon({ d }: { d: string }) {
 }
 
 const TITLES: [RegExp, string][] = [
+  [/^\/download/, 'Download'],
   [/^\/settings/, 'Settings'],
   [/^\/link/, 'Link Minecraft'],
   [/^\/paired/, 'Paired'],
@@ -46,7 +50,7 @@ function StatusPill({ status, error }: { status: HypixelStatus | null; error: Er
   }
   return (
     <span role="status" className="status-wrap">
-      <a className={`status-pill tone-${tone}`} href="https://status.hypixel.net" target="_blank" rel="noreferrer" title="Hypixel status (opens status.hypixel.net)">
+      <a className={`status-pill tone-${tone}`} href={statusHref()} title="SkyStats and Hypixel status">
         <span className="dot" aria-hidden />
         {text}
       </a>
@@ -88,6 +92,11 @@ export function Shell({ status, children }: { status: { data: HypixelStatus | nu
         </Link>
         <nav id="main-nav" className={menu ? 'open' : ''}>
           {item('/', 'Home', I.home)}
+          {item('/download', 'Download', I.download)}
+          <a href={statusHref()} className="side-link">
+            <Icon d={I.status} />
+            <span className="grow">Status</span>
+          </a>
           {account && item('/settings', 'Settings', I.settings)}
         </nav>
         <div className="side-spacer" />
