@@ -18,6 +18,7 @@ const StatusPage = lazy(() => import('./pages/StatusPage').then((m) => ({ defaul
 const LinkPage = lazy(() => import('./pages/LinkPage').then((m) => ({ default: m.LinkPage })));
 const PairedPage = lazy(() => import('./pages/PairedPage').then((m) => ({ default: m.PairedPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const PrivacyNotice = lazy(() => import('./pages/legal/PrivacyNotice').then((m) => ({ default: m.PrivacyNotice })));
 const Terms = lazy(() => import('./pages/legal/Terms').then((m) => ({ default: m.Terms })));
 
@@ -46,6 +47,8 @@ function Site({ path }: { path: string }) {
   else if (path === '/link') page = <LinkPage />;
   else if (path === '/paired') page = <PairedPage />;
   else if (path === '/settings') page = <SettingsPage />;
+  // Not /admin: the website's Caddy blocks /admin* so the API's admin routes never leak through it
+  else if (path === '/staff') page = <AdminPage />;
   else if (path === '/privacy' || path === '/cookies') page = <PrivacyNotice />;
   else if (path === '/terms') page = <Terms />;
   else page = <HomePage />;

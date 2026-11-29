@@ -5,7 +5,9 @@ import { avatarUrl } from '../lib/format';
 import { statusHref } from '../lib/links';
 import { Link, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
+import { useIsStaff } from '../lib/staff';
 import { Button } from '../ui';
+import { ProfileMenu } from './ProfileMenu';
 import { skyblockComponent, toneFor, type Tone } from '../lib/status';
 
 // ---------------------------------------------------------------- icons (stroke, 15px, decorative)
@@ -15,6 +17,7 @@ const I = {
   status: 'M3 12h4l3-8 4 16 3-8h4',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  admin: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z',
 };
 function Icon({ d }: { d: string }) {
   return (
@@ -27,6 +30,7 @@ function Icon({ d }: { d: string }) {
 const TITLES: [RegExp, string][] = [
   [/^\/download/, 'Download'],
   [/^\/settings/, 'Settings'],
+  [/^\/staff/, 'Admin'],
   [/^\/link/, 'Link Minecraft'],
   [/^\/paired/, 'Paired'],
   [/^\/(privacy|cookies)/, 'Privacy'],
@@ -65,6 +69,7 @@ function StatusPill({ status, error }: { status: HypixelStatus | null; error: Er
  */
 export function Shell({ status, children }: { status: { data: HypixelStatus | null; error: Error | null }; children: ReactNode }) {
   const { account, pending, loading } = useSession();
+  const staff = useIsStaff();
   const path = usePath();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
@@ -99,17 +104,12 @@ export function Shell({ status, children }: { status: { data: HypixelStatus | nu
             <span className="grow">Status</span>
           </a>
           {account && item('/settings', 'Settings', I.settings)}
+          {staff && item('/staff', 'Admin', I.admin)}
         </nav>
         <div className="side-spacer" />
         <div className="side-account">
           {loading ? null : account ? (
-            <Link href="/settings" className="side-user" title="Account settings">
-              <img src={avatarUrl(account.uuid, 26)} alt="" width={26} height={26} />
-              <span className="side-user-text">
-                <strong>{account.username}</strong>
-                <span>Signed in</span>
-              </span>
-            </Link>
+            <ProfileMenu />
           ) : pending ? (
             <Link href="/link" className="side-user" title="Finish setting up: pair your Minecraft account">
               <span className="initial-mark small" aria-hidden>

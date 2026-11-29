@@ -81,8 +81,8 @@ function Group({ title, rows }: { title: string; rows: ComponentRow[] }) {
 }
 
 /**
- * status.skystats.cc (and /status locally): SkyStats' own components, Hypixel's components and any
- * open Hypixel incidents, in the familiar status-page layout. Standalone, without the site's sidebar.
+ * status.skystats.cc (and /status locally): SkyStats' own components and API response time, in the
+ * familiar status-page layout, with a link out to Hypixel's own status page. Standalone, without the site's sidebar.
  */
 export function StatusPage() {
   const [apiUp, setApiUp] = useState<boolean | null>(null);
@@ -129,7 +129,6 @@ export function StatusPage() {
   const home = onStatusHost() ? 'https://skystats.cc' : '/';
   const ours = skystatsRows({ api: apiUp, db: dbUp, hypixel, hypixelFailed });
   const state = checkedAt ? overall(ours) : 'unknown';
-  const hypixelRows: ComponentRow[] = hypixel?.components.map((c) => ({ name: c.name, status: c.status })) ?? [];
 
   return (
     <div className="statuspage">
@@ -138,6 +137,9 @@ export function StatusPage() {
           <img src="/favicon.svg" alt="" width={26} height={26} />
           <span>SkyStats</span>
           <span className="sp-brand-sub">Status</span>
+        </a>
+        <a href={home} className="sp-back">
+          <span aria-hidden="true">&larr;</span> Back to SkyStats
         </a>
       </header>
 
@@ -148,31 +150,16 @@ export function StatusPage() {
 
         <Group title="SkyStats" rows={ours} />
         <ResponseTime samples={samples} />
-        {hypixelRows.length > 0 ? (
-          <Group title="Hypixel" rows={hypixelRows} />
-        ) : (
-          hypixelFailed && <p className="muted small">Hypixel&rsquo;s status isn&rsquo;t available while the SkyStats API is down.</p>
-        )}
-
-        <section className="sp-incidents" aria-labelledby="sp-inc-h">
-          <h2 id="sp-inc-h">Incidents</h2>
-          {hypixel && hypixel.incidents.length > 0 ? (
-            <ul>
-              {hypixel.incidents.map((i) => (
-                <li key={i.name}>
-                  <strong>{i.url ? <a href={i.url} target="_blank" rel="noreferrer">{i.name}</a> : i.name}</strong>
-                  <span className="muted small">Hypixel · {humanize(i.status)}{i.impact ? ` · ${i.impact} impact` : ''}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No incidents reported.</p>
-          )}
-        </section>
+        <a className="sp-group sp-link" href="https://status.hypixel.net" target="_blank" rel="noreferrer">
+          <span className="sp-name">
+            Hypixel status
+            <span className="sp-desc">Server and API status from Hypixel</span>
+          </span>
+          <span className="sp-link-go">status.hypixel.net &rarr;</span>
+        </a>
 
         <p className="sp-foot muted small">
-          {checkedAt ? `Last checked ${timeFmt.format(checkedAt)}, refreshes every minute.` : 'Checking…'} Hypixel data from{' '}
-          <a href="https://status.hypixel.net" target="_blank" rel="noreferrer">status.hypixel.net</a>. ·{' '}
+          {checkedAt ? `Last checked ${timeFmt.format(checkedAt)}, refreshes every minute.` : 'Checking…'} ·{' '}
           <a href={home}>skystats.cc</a>
         </p>
       </main>

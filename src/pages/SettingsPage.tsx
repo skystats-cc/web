@@ -2,6 +2,7 @@ import type { Entitlement, PrivacySettings } from '@skystats/api-client';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { Link, navigate } from '../lib/router';
+import { AppearancePicker } from '../components/AppearancePicker';
 import { ThemePicker } from '../components/ThemePicker';
 import { useSession } from '../lib/session';
 import { Button, Card, ChoiceDialog, ConfirmDialog, DangerRow, DangerZone, Notice, PageHeader, type ChoiceOption } from '../ui';
@@ -113,6 +114,11 @@ export function SettingsPage() {
             </li>
           ))}
         </ul>
+      </Card>
+
+      <Card title="Appearance">
+        <p className="muted small">Light, dark, pure-black OLED, or follow your device. Saved on this device.</p>
+        <AppearancePicker />
       </Card>
 
       <ThemePicker />
