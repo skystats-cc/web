@@ -1,6 +1,14 @@
+import { statusHref } from '../lib/links';
 import { Link } from '../lib/router';
 
 const COLUMNS: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
+  {
+    title: 'SkyStats',
+    links: [
+      { href: '/download', label: 'Download' },
+      { href: 'https://github.com/skystats-cc', label: 'GitHub', external: true },
+    ],
+  },
   {
     title: 'Account',
     links: [
@@ -11,7 +19,7 @@ const COLUMNS: { title: string; links: { href: string; label: string; external?:
   {
     title: 'Resources',
     links: [
-      { href: '/', label: 'SkyStats status' },
+      { href: statusHref(), label: 'SkyStats status', external: true },
       { href: 'https://status.hypixel.net', label: 'Hypixel status', external: true },
     ],
   },

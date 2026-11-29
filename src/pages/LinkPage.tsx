@@ -3,8 +3,9 @@ import { SkystatsApiError } from '@skystats/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { avatarUrl, mmss } from '../lib/format';
-import { Link, navigate } from '../lib/router';
+import { navigate } from '../lib/router';
 import { useSession } from '../lib/session';
+import { Button, Card, Notice, PageHeader, Row } from '../ui';
 
 type State =
   | { step: 'loading' }
@@ -95,34 +96,35 @@ export function LinkPage() {
     const a = session.account;
     return (
       <main className="wrap narrow">
-        <section className="card center">
+        <Card center>
           <img className="avatar-lg" src={avatarUrl(a.uuid, 64)} alt="" width={64} height={64} />
           <h2>You're signed in as {a.username}</h2>
           <p className="muted">This browser is already linked to your Minecraft account.</p>
-          <div className="row center">
-            <Link href="/" className="button">
-              Go home
-            </Link>
-            <button
-              className="ghost"
+          <Row center>
+            <Button href="/">Go home</Button>
+            <Button
+              variant="secondary"
               onClick={async () => {
                 await session.logout();
                 started.current = false;
               }}
             >
               Link a different account
-            </button>
-          </div>
-        </section>
+            </Button>
+          </Row>
+        </Card>
       </main>
     );
   }
 
   return (
     <main className="wrap narrow">
-      <h1 className="page-title">{session.pending ? 'Pair your Minecraft account' : 'Link your Minecraft account'}</h1>
-      {session.pending ? (
-        <section className="card signup-card">
+      <PageHeader
+        title={session.pending ? 'Pair your Minecraft account' : 'Link your Minecraft account'}
+        lede={session.pending ? undefined : 'Run one command in game to sign this browser in as your Minecraft account. No passwords, and your login never leaves Minecraft.'}
+      />
+      {session.pending && (
+        <Card className="signup-card">
           <div className="signup-who">
             <span className="initial-mark" aria-hidden>
               {(session.pending.discordUsername ?? '?').slice(0, 1).toUpperCase()}
@@ -134,26 +136,21 @@ export function LinkPage() {
               </p>
             </div>
           </div>
-          <button className="ghost tiny" onClick={() => void session.logout().then(() => navigate('/link'))}>
+          <Button variant="secondary" size="sm" onClick={() => void session.logout().then(() => navigate('/link'))}>
             Not you? Sign out
-          </button>
-        </section>
-      ) : (
-        <p className="lede">
-          Run one command in game to sign this browser in as your Minecraft account. No passwords, and your login
-          never leaves Minecraft.
-        </p>
+          </Button>
+        </Card>
       )}
 
-      {discordNotice && !session.pending && <p className="notice">{discordNotice}</p>}
+      {discordNotice && !session.pending && <Notice>{discordNotice}</Notice>}
 
-      <section className="card link-card">
+      <Card className="link-card" label="Pairing code">
         {state.step === 'loading' && <p className="muted">Getting a code…</p>}
 
         {state.step === 'error' && (
           <>
-            <p className="error">{state.message}</p>
-            <button onClick={() => void newCode()}>Try again</button>
+            <Notice tone="bad">{state.message}</Notice>
+            <Button onClick={() => void newCode()}>Try again</Button>
           </>
         )}
 
@@ -161,7 +158,7 @@ export function LinkPage() {
           <div className="center">
             <h2>Code expired</h2>
             <p className="muted">Codes last 10 minutes and work once.</p>
-            <button onClick={() => void newCode()}>Get a new code</button>
+            <Button onClick={() => void newCode()}>Get a new code</Button>
           </div>
         )}
 
@@ -190,7 +187,7 @@ export function LinkPage() {
                 <strong>Paste this command into chat:</strong>
                 <div className="command">
                   <code>{state.pairing.command}</code>
-                  <button onClick={() => void copy(state.pairing.command)}>{copied ? 'Copied!' : 'Copy'}</button>
+                  <Button size="sm" onClick={() => void copy(state.pairing.command)}>{copied ? 'Copied!' : 'Copy'}</Button>
                 </div>
               </li>
               <li>
@@ -206,19 +203,18 @@ export function LinkPage() {
             </p>
           </>
         )}
-      </section>
+      </Card>
 
       {!session.pending && (
-        <section className="card center">
-          <h2>Or start with Discord</h2>
+        <Card center title="Or start with Discord">
           <p className="muted small">
             Sign in with Discord if you&rsquo;ve connected it before. New here? Sign up with Discord now and pair Minecraft
             whenever you&rsquo;re in game; we keep your sign-up for 30 days.
           </p>
-          <a className="button discord" href={api.discord.startUrl('login')}>
+          <Button variant="discord" href={api.discord.startUrl('login')}>
             Continue with Discord
-          </a>
-        </section>
+          </Button>
+        </Card>
       )}
     </main>
   );

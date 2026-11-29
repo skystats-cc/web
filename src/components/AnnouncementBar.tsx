@@ -1,6 +1,7 @@
 import type { Announcement } from '@skystats/api-client';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { Button } from '../ui';
 
 const KEY = 'ss:dismissed-announcements';
 const readDismissed = (): string[] => {
@@ -39,9 +40,9 @@ export function AnnouncementBar() {
           <div className="wrap announcement-inner">
             <span>{a.message}</span>
             {a.level !== 'critical' && (
-              <button className="ghost tiny" onClick={() => dismiss(a.id)} aria-label="Dismiss announcement">
+              <Button variant="secondary" size="sm" onClick={() => dismiss(a.id)} aria-label="Dismiss announcement">
                 Dismiss
-              </button>
+              </Button>
             )}
           </div>
         </div>

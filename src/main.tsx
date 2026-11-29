@@ -6,6 +6,7 @@ import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
 import './styles.css';
 import './theme.css';
+import './ui/ui.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

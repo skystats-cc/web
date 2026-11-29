@@ -9,17 +9,63 @@ async function mockApi(page: Page) {
         return json({ indicator: 'none', description: 'All systems operational', components: [], incidents: [], checkedAt: new Date().toISOString() });
       case '/v1/me':
         return json({ error: 'unauthorized', message: 'Sign in required' }, 401);
+      case '/v1/api/status':
+        return json({ api: 'ok', version: null, upstream: null, docs: '' });
+      case '/v1/news':
+        return json({ news: [{ id: 'https://hypixel.net/threads/1', title: 'SkyBlock 0.23.1', publishedAt: new Date().toISOString() }] });
       default:
         return json({ error: 'not_found', message: 'mocked' }, 404);
     }
   });
 }
 
-test.beforeEach(async ({ page }) => mockApi(page));
+const release = {
+  tag_name: 'v0.1.0', html_url: 'https://github.com/skystats-cc/mod/releases/tag/v0.1.0', published_at: '2026-11-29T10:00:00Z', body: '', draft: false, prerelease: false,
+  assets: [
+    { name: 'skystats-0.1.0+26.2.jar', browser_download_url: 'https://github.com/skystats-cc/mod/releases/download/v0.1.0/skystats-0.1.0+26.2.jar', size: 250_000 },
+    { name: 'skystats-0.1.0+26.3.jar', browser_download_url: 'https://github.com/skystats-cc/mod/releases/download/v0.1.0/skystats-0.1.0+26.3.jar', size: 250_000 },
+  ],
+};
 
-test('home page shows Hypixel status', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
+  await mockApi(page);
+  await page.route(/\/(healthz|readyz)$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+  await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([release]) }));
+});
+
+test('home page shows the changelog and SkyBlock updates', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('All systems operational').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Changelog' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'SkyBlock 0.23.1' })).toBeVisible();
+  await expect(page.getByText('SkyBlock is up').first()).toBeVisible();
+});
+
+test('download page lists a jar per Minecraft version', async ({ page }) => {
+  await page.goto('/download');
+  await expect(page.getByRole('heading', { name: 'Version 0.1.0' })).toBeVisible();
+  await expect(page.getByText('Minecraft 26.3')).toBeVisible();
+  await expect(page.getByText('Minecraft 26.2')).toBeVisible();
+});
+
+test('status page shows SkyStats and Hypixel components', async ({ page }) => {
+  await page.goto('/status');
+  await expect(page.getByRole('status')).toHaveText('All systems operational');
+  await expect(page.getByRole('region', { name: 'SkyStats' }).getByText('Database')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Public API response time' })).toContainText(/\d+ ms/);
+});
+
+test('a paid account can theme the site', async ({ page }) => {
+  const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
+  await page.route('**/v1/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(account) }));
+  await page.route('**/v1/me/privacy', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/v1/me/entitlement', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tier: 'max', status: 'comp', currentPeriodEnd: null, cancelAtPeriodEnd: false, graceUntil: null, retentionDays: null, features: [] }) }),
+  );
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Ocean' }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#2bb3ff');
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#2bb3ff');
 });
 
 test('removed pages fall back to the home page', async ({ page }) => {
@@ -79,5 +125,27 @@ test('Discord sign-up: pair Minecraft, then the paired screen', async ({ page })
   await expect(page.getByText('Signed up with Discord as newplayer')).toBeVisible();
   await expect(page).toHaveURL(/\/paired\?via=minecraft&discord=1/, { timeout: 8000 });
   await expect(page.getByRole('heading', { name: 'All paired' })).toBeVisible();
+});
+
+test('danger zone deletes chosen data through a pop-up', async ({ page }) => {
+  const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
+  let sent: unknown = null;
+  await page.route('**/v1/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(account) }));
+  await page.route('**/v1/me/privacy', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/v1/me/data/delete', async (r) => {
+    sent = r.request().postDataJSON();
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ deleted: { money: 12 } }) });
+  });
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'Danger zone' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete data' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete data' });
+  const confirm = dialog.getByRole('button', { name: 'Delete forever' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByText('Money history').click();
+  await dialog.getByRole('textbox').fill('DELETE');
+  await confirm.click();
+  await expect(page.getByText('Deleted money history (12).')).toBeVisible();
+  expect(sent).toEqual({ scopes: ['money'], confirm: 'DELETE' });
 });
 
