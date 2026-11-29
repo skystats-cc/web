@@ -28,7 +28,18 @@ export function GroupsPage() {
       setGid((g) => g ?? r.groups[0]?.id ?? null);
     });
   useEffect(() => {
-    if (account) void load();
+    if (!account) return;
+    // Invite links land here as /groups?join=CODE
+    const code = new URLSearchParams(window.location.search).get('join');
+    if (!code) return void load();
+    window.history.replaceState(null, '', '/groups');
+    void groupsApi.join(code).then((r) => {
+      if (r.data) {
+        toast(r.data.joined ? `Joined ${r.data.name}` : `You’re already in ${r.data.name}`);
+        setGid(r.data.id);
+      } else toast(r.error === 'not_found' ? 'That invite link doesn’t work any more.' : (r.message ?? 'Couldn’t join that group.'), { tone: 'bad' });
+      void load();
+    });
   }, [account?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!gid) return;
@@ -53,11 +64,18 @@ export function GroupsPage() {
     void load();
   };
 
+  const leave = async (x: Group) => {
+    if (!(await groupsApi.leave(x.id))) return toast('Couldn’t leave the group. Try again.', { tone: 'bad' });
+    toast(`Left ${x.name}`);
+    setGid(null);
+    void load();
+  };
+
   if (groups === 'off')
     return (
       <main className="wrap grp">
         <h1 className="page-title">Groups</h1>
-        <p className="muted">Groups are coming soon: make a group with friends and race on a shared leaderboard.</p>
+        <p className="muted">Groups couldn’t load. Try again in a minute.</p>
       </main>
     );
   const list = groups ?? [];
@@ -89,15 +107,18 @@ export function GroupsPage() {
                 <h1>{g.name}</h1>
                 <span className="muted small">Private · {g.owner ? 'you own this group' : 'member'}</span>
               </div>
-              {g.inviteUrl && (
-                <Button variant="secondary" className={copied ? 'fx-done fx-pop' : ''} onClick={() => void copyText(g.inviteUrl!).then(flash)}>
-                  {copied ? 'Copied ✓' : 'Invite'}
-                </Button>
-              )}
+              <div className="ui-row">
+                <Button variant="secondary" onClick={() => void leave(g)}>Leave</Button>
+                {g.inviteUrl && (
+                  <Button variant="secondary" className={copied ? 'fx-done fx-pop' : ''} onClick={() => void copyText(g.inviteUrl!).then(flash)}>
+                    {copied ? 'Copied ✓' : 'Invite'}
+                  </Button>
+                )}
+              </div>
             </header>
             <Pills label="Leaderboard" value={board} onChange={setBoard} options={[{ key: 'today', label: 'Today' }, { key: 'week', label: 'This week' }, { key: 'networth', label: 'Net worth' }]} />
             <Board rows={rows} />
-            <span className="muted small">Only members who turned on leaderboards appear.</span>
+            <span className="muted small">Members show their numbers only if they turned on leaderboards in Settings.</span>
           </>
         )}
       </section>

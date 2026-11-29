@@ -110,3 +110,14 @@ button:active:not(:disabled), .ui-btn:active:not(:disabled), a.fx-press:active, 
 .ui-gate strong { font-size: 14px; }
 .ui-gate span { font-size: 12px; color: var(--muted); }
 .ui-gate a { color: var(--gold-text) !important; font-weight: 600; font-size: 13px; text-decoration: none !important; }
+
+/* ---------------------------------------------------------------- plain select, compare picker, public profile */
+.ui-select { height: 32px; padding: 0 28px 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font: inherit; font-size: 13px; }
+.ui-select:hover { border-color: var(--line-strong); }
+.dash-compare { display: grid; gap: 12px; }
+.up-gift-to { display: grid; gap: 6px; }
+.up-gift-to input { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font: inherit; }
+.prof-pub-head { border-radius: 10px; image-rendering: pixelated; }
+.prof-pub-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.prof-pub-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.prof-pub-list li .mono { grid-row: 1 / span 2; grid-column: 2; align-self: center; }

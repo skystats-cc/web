@@ -8,7 +8,7 @@ import { api } from '../lib/api';
 import { coins } from '../lib/format';
 import { Link } from '../lib/router';
 import { useSession } from '../lib/session';
-import { Button, StepChart, copyText, useDone } from '../ui';
+import { Button, StepChart, copyText, useDone, useToast } from '../ui';
 
 type Tab = 'overview' | 'sessions' | 'drops' | 'achievements';
 const ago = (iso: string) => {
@@ -31,6 +31,14 @@ export function ProfilePage() {
   const [drops, setDrops] = useState<{ at: string; itemName: string | null; type: string }[]>([]);
   const [achievements, setAchievements] = useState<{ key: string; name: string; description: string; earnedAt: string | null }[]>([]);
   const [shared, share] = useDone();
+  const toast = useToast();
+  // Copies /p/name. That page only works for others once the profile is public, so say so.
+  const shareProfile = async () => {
+    await copyText(`${window.location.origin}/p/${account!.username}`);
+    share();
+    const pub = await api.me.privacy().then((p) => p.profilePublic).catch(() => true);
+    if (!pub) toast('Link copied. Turn on Public profile in Settings so others can open it.', { tone: 'bad' });
+  };
 
   useEffect(() => {
     document.title = 'Profile · SkyStats';
@@ -87,7 +95,7 @@ export function ProfilePage() {
         </div>
         <div className="ui-row">
           <Button variant="secondary" href="/settings#account">Edit profile</Button>
-          <Button variant="secondary" className={shared ? 'fx-done fx-pop' : ''} onClick={() => void copyText(`${window.location.origin}/u/${account.username}`).then(share)}>
+          <Button variant="secondary" className={shared ? 'fx-done fx-pop' : ''} onClick={() => void shareProfile()}>
             {shared ? 'Copied ✓' : 'Share'}
           </Button>
         </div>

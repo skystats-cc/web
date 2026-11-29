@@ -13,6 +13,7 @@ import { HomePage } from './pages/HomePage';
 
 // Pages load on demand (code splitting); the home page is in the main bundle
 const DownloadPage = lazy(() => import('./pages/DownloadPage').then((m) => ({ default: m.DownloadPage })));
+const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage })));
 const StatusPage = lazy(() => import('./pages/StatusPage').then((m) => ({ default: m.StatusPage })));
 const LinkPage = lazy(() => import('./pages/LinkPage').then((m) => ({ default: m.LinkPage })));
 const PairedPage = lazy(() => import('./pages/PairedPage').then((m) => ({ default: m.PairedPage })));
@@ -85,6 +86,8 @@ function Site({ path }: { path: string }) {
   else if (path === '/coop') page = <CoopPage />;
   else if (path === '/groups') page = <GroupsPage />;
   else if (path === '/guild') page = <GuildPage />;
+  // Public profiles; the server's Caddy sends link-preview bots for /p/* to the share-card page
+  else if (/^\/p\/[A-Za-z0-9_-]{1,24}$/.test(path)) page = <PublicProfilePage name={decodeURIComponent(path.slice(3))} />;
   else page = <HomePage />;
 
   return (

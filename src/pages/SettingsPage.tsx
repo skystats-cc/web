@@ -7,6 +7,7 @@ import { PRICES, gbp } from '../lib/pricing';
 import { SignInGate } from '../components/SignInGate';
 import { usePrefs, type Motion, type NumberStyle, type Theme } from '../lib/prefs';
 import { useSession } from '../lib/session';
+import { discordApi } from '../lib/social2';
 import { Button, Card, ChoiceDialog, ColorPicker, ConfirmDialog, DangerConfirm, JumpList, Notice, Pills, Switch, THEME_PRESETS, ThemeScope, useToast, type ChoiceOption, type UiTheme } from '../ui';
 import { AccountCard } from './settings/AccountCard';
 import { ApiKeysCard } from './settings/ApiKeysCard';
@@ -263,12 +264,12 @@ export function SettingsPage() {
               {discordLinked && (
                 <DangerConfirm
                   title="Disconnect Discord"
-                  description="You won't be able to sign in with Discord or use the bot as yourself until you connect it again."
+                  description="Disconnects Discord from all your Minecraft accounts. You won't be able to sign in with Discord or use the bot as yourself until you connect it again."
                   label="Disconnect"
                   warn="Make sure you can still sign in another way, or link Minecraft again from /link."
                   word="DISCONNECT"
                   onConfirm={async () => {
-                    await api.discord.unlink();
+                    if (!(await discordApi.unlinkAll())) throw new Error('Couldn’t disconnect Discord. Try again.');
                     setDiscordLinked(false);
                     setDone('Discord disconnected.');
                   }}

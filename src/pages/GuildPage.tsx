@@ -7,7 +7,7 @@ import { coins } from '../lib/format';
 import { gbp, PRICES } from '../lib/pricing';
 import { useSession } from '../lib/session';
 import { guildApi, type Guild } from '../lib/social2';
-import { Button, Pills, copyText, useDone } from '../ui';
+import { Button, Pills, copyText, useDone, useToast } from '../ui';
 import { Board } from './GroupsPage';
 
 type Period = '7' | '30' | '365';
@@ -24,6 +24,13 @@ export function GuildPage() {
   const [copied, flash] = useDone();
   const [busy, setBusy] = useState(false);
 
+  const toast = useToast();
+  useEffect(() => {
+    // Back from Stripe: the webhook can land a moment after the redirect
+    if (new URLSearchParams(window.location.search).get('unlock') !== 'success') return;
+    window.history.replaceState(null, '', '/guild');
+    toast('Thanks! Your guild is unlocked for every member.');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!account) return;
     setG(null);
@@ -37,7 +44,7 @@ export function GuildPage() {
     return (
       <main className="wrap guild">
         <h1 className="page-title">Guild</h1>
-        <p className="muted">No guild found for {account.username}, or guild dashboards aren’t live yet. Join a Hypixel guild and it shows up here.</p>
+        <p className="muted">No guild found for {account.username}, or it couldn’t be looked up just now. Join a Hypixel guild and it shows up here.</p>
       </main>
     );
 

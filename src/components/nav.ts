@@ -61,5 +61,6 @@ export function titleFor(path: string) {
   if (path.startsWith('/staff')) return 'Admin';
   if (path.startsWith('/link') || path.startsWith('/paired')) return 'Link Minecraft';
   if (path.startsWith('/legal')) return 'Legal';
+  if (path.startsWith('/p/')) return 'Player';
   return 'Home';
 }

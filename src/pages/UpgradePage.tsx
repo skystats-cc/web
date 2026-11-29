@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { ICONS } from '../components/nav';
 import { useAccountTheme } from '../lib/accountTheme';
 import { api } from '../lib/api';
 import { Link } from '../lib/router';
 import { useSession } from '../lib/session';
+import { billingApi } from '../lib/social2';
 import { GIFT_LENGTHS, PLAN_FEATURES, PRICES, gbp, giftPrice, type GiftLength } from '../lib/pricing';
 import { Button, JumpList, Notice, Pills, useToast } from '../ui';
 
@@ -26,9 +27,16 @@ export function UpgradePage() {
   const [yearly, setYearly] = useState(false);
   const [giftTier, setGiftTier] = useState<'pro' | 'max'>('pro');
   const [giftLen, setGiftLen] = useState<GiftLength>('1y');
+  const [giftTo, setGiftTo] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('gift') !== 'success') return;
+    window.history.replaceState(null, '', '/upgrade#gift');
+    toast('Gift bought. The code is in your SkyStats inbox.');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signIn = () => (window.location.href = api.discord.startUrl('login'));
   const go = async (key: string, fn: () => Promise<{ url: string }>) => {
@@ -147,6 +155,11 @@ export function UpgradePage() {
               <Pills label="Gift length" value={giftLen} onChange={setGiftLen} options={GIFT_LENGTHS.map((l) => ({ key: l.key, label: l.label }))} />
             </div>
           </div>
+          <label className="ui-field up-gift-to">
+            <span className="muted small">Send to (optional)</span>
+            <input value={giftTo} maxLength={16} pattern="[A-Za-z0-9_]{1,16}" placeholder="Minecraft name" autoComplete="off" spellCheck={false} onChange={(e) => setGiftTo(e.target.value.replace(/[^A-Za-z0-9_]/g, ''))} />
+            <span className="muted small">If they’re on SkyStats they get the code too. You always get it.</span>
+          </label>
           <div className="up-gift-foot">
             <span className="up-price small">
               <span>{gbp(giftPrice(giftTier, giftLen))}</span>
@@ -155,9 +168,11 @@ export function UpgradePage() {
             <Button
               disabled={busy === 'gift'}
               onClick={() =>
-                giftLen === '1m'
-                  ? void go('gift', () => api.billing.gift(giftTier))
-                  : toast('Gifts longer than a month are coming soon. 1 month works now.', { tone: 'bad' })
+                void go('gift', async () => {
+                  const r = await billingApi.gift(giftTier, GIFT_LENGTHS.find((l) => l.key === giftLen)!.months, giftTo.trim() || undefined);
+                  if (!r) throw new Error('gift');
+                  return r;
+                })
               }
             >
               {busy === 'gift' ? 'Opening checkout…' : 'Buy gift'}
@@ -177,7 +192,7 @@ export function UpgradePage() {
               void redeem();
             }}
           >
-            <input aria-label="Code" placeholder="XXXX-XXXX-XXXX" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} />
+            <input aria-label="Code" placeholder="XXXX-XXXX-XXXX-XXXX" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} />
             <Button type="submit" disabled={busy === 'redeem' || !code.trim()}>{busy === 'redeem' ? 'Redeeming…' : 'Redeem'}</Button>
           </form>
           <span className="muted small">If you already pay, gift time is added after your current period ends.</span>

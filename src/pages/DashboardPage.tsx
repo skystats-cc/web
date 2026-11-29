@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { coins } from '../lib/format';
 import { Link, useQueryParam } from '../lib/router';
 import { useSession } from '../lib/session';
+import { groupsApi, type BoardRow, type Compare, type Group } from '../lib/social2';
 import { Button, Pills, StepChart, type StepSeries } from '../ui';
 
 type Range = '24h' | '7d' | '30d' | '1y';
@@ -159,7 +160,7 @@ export function DashboardPage() {
         <div className="dash-axis muted small"><span>{R.axis}</span><span>Now</span></div>
       </section>
 
-      <DeepDive tier={tier} view={deep} setView={setDeep} sessions={sessions ?? []} methods={methods} />
+      <DeepDive tier={tier} view={deep} setView={setDeep} sessions={sessions ?? []} methods={methods} days={R.days} />
 
       <div className="dash-two">
         <section className="dash-card" aria-labelledby="src">
@@ -309,7 +310,8 @@ function ScopeSwitcher({ accounts, profiles, current, onAccount, onProfile }: {
   );
 }
 
-function DeepDive({ tier, view, setView, sessions, methods }: {
+function DeepDive({ tier, view, setView, sessions, methods, days }: {
+  days: number;
   tier: 'free' | 'pro' | 'max';
   view: 'rates' | 'heat' | 'compare' | 'items';
   setView: (v: 'rates' | 'heat' | 'compare' | 'items') => void;
@@ -400,8 +402,8 @@ function DeepDive({ tier, view, setView, sessions, methods }: {
               {heat.best.r > 0 && <span className="muted small">Your best hour: {DAYS[heat.best.d]}, {String(heat.best.h).padStart(2, '0')}:00 · {coins(heat.best.r)}/h</span>}
             </>
           )}
-          {view === 'compare' && <p className="muted small dash-none">Pick someone from your groups to compare with. This fills in once groups are live.</p>}
-          {view === 'items' && <p className="muted small dash-none">Your flips and item profits show here. The same data is in the API and webhooks.</p>}
+          {view === 'compare' && (gated ? <p className="muted small dash-none">Put yourself next to anyone in your groups.</p> : <CompareView days={days} />)}
+          {view === 'items' && <p className="muted small dash-none">Flip and item profits need the next mod update, which reports your bazaar and auction trades. They show here once it’s out.</p>}
         </div>
         {gated && (
           need === 'max'
@@ -410,5 +412,79 @@ function DeepDive({ tier, view, setView, sessions, methods }: {
         )}
       </div>
     </section>
+  );
+}
+
+/** Max: your coins earned next to a group member's, summed day by day (step lines, like every chart) */
+function CompareView({ days }: { days: number }) {
+  const span: 7 | 30 | 365 = days <= 7 ? 7 : days <= 30 ? 30 : 365;
+  const [groups, setGroups] = useState<Group[] | null>(null);
+  const [gid, setGid] = useState<string | null>(null);
+  const [people, setPeople] = useState<BoardRow[] | null>(null);
+  const [uuid, setUuid] = useState<string | null>(null);
+  const [data, setData] = useState<Compare | null | 'none'>(null);
+
+  useEffect(() => {
+    void groupsApi.list().then((r) => {
+      setGroups(r?.groups ?? []);
+      setGid(r?.groups[0]?.id ?? null);
+    });
+  }, []);
+  useEffect(() => {
+    if (!gid) return;
+    setPeople(null);
+    void groupsApi.board(gid, 'week').then((r) => {
+      const list = (r?.rows ?? []).filter((x) => x.tracked && !x.isYou);
+      setPeople(list);
+      setUuid((u) => (list.some((x) => x.uuid === u) ? u : (list[0]?.uuid ?? null)));
+    });
+  }, [gid]);
+  useEffect(() => {
+    if (!gid || !uuid) return;
+    setData(null);
+    void groupsApi.compare(gid, uuid, span).then((r) => setData(r ?? 'none'));
+  }, [gid, uuid, span]);
+
+  if (groups === null) return <Skeleton chart />;
+  if (!groups.length) return <p className="muted small dash-none">Join or make a group, then compare yourself with anyone in it. <Link href="/groups">Groups</Link></p>;
+  const cumulative = (pts: { day: string; gain: number }[]) => {
+    let sum = 0;
+    return pts.map((p) => ({ t: new Date(`${p.day}T00:00:00Z`).getTime(), v: (sum += p.gain) }));
+  };
+  const series: StepSeries[] = data && data !== 'none'
+    ? [
+        { name: data.you.username ?? 'You', color: 'var(--accent)', points: cumulative(data.you.points) },
+        { name: data.them.username ?? 'Them', color: '#2bb3ff', points: cumulative(data.them.points) },
+      ]
+    : [];
+  return (
+    <div className="dash-compare">
+      <div className="ui-row">
+        {groups.length > 1 && (
+          <select className="ui-select" aria-label="Group" value={gid ?? ''} onChange={(e) => setGid(e.target.value)}>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        )}
+        {people && people.length > 0 && (
+          <select className="ui-select" aria-label="Compare with" value={uuid ?? ''} onChange={(e) => setUuid(e.target.value)}>
+            {people.map((p) => <option key={p.uuid} value={p.uuid}>{p.username}</option>)}
+          </select>
+        )}
+      </div>
+      {people && !people.length ? (
+        <p className="muted small dash-none">Nobody in this group shares their numbers yet. Members turn on leaderboards in Settings.</p>
+      ) : data === null ? (
+        <Skeleton chart />
+      ) : data === 'none' ? (
+        <p className="muted small dash-none">Couldn’t load that comparison. Try again in a minute.</p>
+      ) : (
+        <>
+          <StepChart series={series} label="Coins earned, you and them" format={(v) => coins(v)} formatTime={(t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} fromZero />
+          <div className="dash-legend">
+            {series.map((x) => <span key={x.name}><i style={{ background: x.color }} />{x.name} <b>{coins(x.points.at(-1)?.v ?? 0)}</b></span>)}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

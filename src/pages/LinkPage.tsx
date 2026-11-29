@@ -74,11 +74,9 @@ export function LinkPage() {
     };
   }, [state, session]);
 
-  const linkAnother = async () => {
-    // A code signs this browser in as the account that claims it, so sign out first
-    await session.logout();
-    void newCode();
-  };
+  // Stay signed in: the server ties the new code to your Discord, so the account that claims it joins
+  // your account list (more than one needs Pro or Max). This browser then switches to the new account.
+  const linkAnother = () => void newCode();
 
   return (
     <div className="linkflow">
@@ -103,7 +101,7 @@ export function LinkPage() {
             )}
             <div className="ui-row ui-row-center">
               <Button size="lg" href="/dashboard">Dashboard</Button>
-              <Button size="lg" variant="secondary" onClick={() => void linkAnother()}>Link another</Button>
+              <Button size="lg" variant="secondary" onClick={linkAnother}>Link another</Button>
             </div>
           </section>
         ) : (
