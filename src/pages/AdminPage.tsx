@@ -4,10 +4,12 @@ import { useIsStaff } from '../lib/staff';
 import { Notice, PageHeader } from '../ui';
 import { Dashboard } from './admin/Dashboard';
 import { Players } from './admin/Players';
+import { Releases } from './admin/Releases';
 
 const TABS = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'players', label: 'Players and plans' },
+  { key: 'releases', label: 'Mod releases' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
@@ -15,7 +17,7 @@ type TabKey = (typeof TABS)[number]['key'];
 export function AdminPage() {
   const { account, loading } = useSession();
   const staff = useIsStaff();
-  const [tab, setTab] = useState<TabKey>(() => (window.location.hash === '#players' ? 'players' : 'dashboard'));
+  const [tab, setTab] = useState<TabKey>(() => (window.location.hash === '#players' ? 'players' : window.location.hash === '#releases' ? 'releases' : 'dashboard'));
   useEffect(() => {
     document.title = 'Admin · SkyStats';
   }, []);
@@ -26,7 +28,7 @@ export function AdminPage() {
 
   return (
     <main className="wrap adm">
-      <PageHeader title="Admin" lede="Server health and player plans. Every action here is logged." />
+      <PageHeader title="Admin" lede="Server health, players and plans, and mod releases. Every action here is logged." />
       {loading ? null : !account ? (
         <Notice>Sign in to use the admin area.</Notice>
       ) : !staff ? (
@@ -40,7 +42,7 @@ export function AdminPage() {
               </button>
             ))}
           </div>
-          <div role="tabpanel">{tab === 'dashboard' ? <Dashboard /> : <Players />}</div>
+          <div role="tabpanel">{tab === 'dashboard' ? <Dashboard /> : tab === 'players' ? <Players /> : <Releases />}</div>
         </>
       )}
     </main>

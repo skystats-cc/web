@@ -31,6 +31,28 @@ const RANGES: { key: Range; label: string; hours: number }[] = [
 ];
 const dayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+function usePersisted<T extends string>(key: string, allowed: T[], fallback: T) {
+  const [v, setV] = useState<T>(() => {
+    try {
+      const x = window.localStorage.getItem(key) as T | null;
+      return x && allowed.includes(x) ? x : fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  return [
+    v,
+    (n: T) => {
+      setV(n);
+      try {
+        window.localStorage.setItem(key, n);
+      } catch {
+        /* this visit only */
+      }
+    },
+  ] as const;
+}
+
 /** Public API response time, probed by the server every minute and kept for 7 days */
 function ResponseTime() {
   const [range, setRange] = useState<Range>(() => {
@@ -44,6 +66,8 @@ function ResponseTime() {
   const [data, setData] = useState<Latency | null>(null);
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
+  const [series, setSeries] = usePersisted<'average' | 'slowest'>('ss:latency-series', ['average', 'slowest'], 'average');
+  const [view, setView] = usePersisted<'steps' | 'bars'>('ss:latency-view', ['steps', 'bars'], 'steps');
 
   useEffect(() => {
     let alive = true;
@@ -78,43 +102,83 @@ function ResponseTime() {
     }
   };
 
-  const W = 720;
-  const H = 120;
   const spec = RANGES.find((r) => r.key === range)!;
   const end = Date.now();
   const start = end - spec.hours * 3_600_000;
-  const pts = (data?.buckets ?? []).filter((b) => b.avgMs !== null).map((b) => ({ ...b, x: ((new Date(b.t).getTime() - start) / (end - start)) * W }));
-  const top = Math.max(...pts.map((p) => p.maxMs ?? 0), 50) * 1.15;
-  const y = (v: number) => H - (v / top) * H;
-  // Break the line where the probe has a hole (an outage or a restart) instead of joining across it
-  const gap = (data?.bucketSeconds ?? 60) * 1000 * 3;
+  const span = end - start;
+  const bucketMs = (data?.bucketSeconds ?? 60) * 1000;
+  const value = (b: LatencyBucket) => (series === 'slowest' ? b.maxMs : b.avgMs);
+  const pts = (data?.buckets ?? [])
+    .filter((b) => value(b) !== null)
+    .map((b) => {
+      const t0 = new Date(b.t).getTime();
+      return { ...b, v: value(b)!, x0: Math.max(0, (t0 - start) / span), x1: Math.min(1, (t0 + bucketMs - start) / span) };
+    });
+  const top = niceCeil(Math.max(...pts.map((p) => p.v), 50));
+  const W = 1000;
+  const H = 240;
+  const px = (f: number) => f * W;
+  const py = (v: number) => H - (v / top) * H;
+
+  // Straight lines only: hold each reading across its time slot, then step up or down to the next.
+  // Where the probe has a hole (outage or restart) the line stops instead of bridging it.
   let line = '';
+  let area = '';
+  let runStart = 0;
   pts.forEach((p, i) => {
     const prev = pts[i - 1];
-    line += `${!prev || new Date(p.t).getTime() - new Date(prev.t).getTime() > gap ? 'M' : 'L'}${p.x.toFixed(1)},${y(p.avgMs!).toFixed(1)} `;
+    const joined = prev && p.x0 * span - prev.x1 * span <= bucketMs * 2;
+    if (!joined) {
+      if (prev) area += `V${H} H${px(runStart)} Z `;
+      line += `M${px(p.x0).toFixed(1)},${py(p.v).toFixed(1)} `;
+      area += `M${px(p.x0).toFixed(1)},${H} V${py(p.v).toFixed(1)} `;
+      runStart = p.x0;
+    } else {
+      line += `V${py(p.v).toFixed(1)} `;
+      area += `V${py(p.v).toFixed(1)} `;
+    }
+    line += `H${px(p.x1).toFixed(1)} `;
+    area += `H${px(p.x1).toFixed(1)} `;
   });
-  const fails = (data?.buckets ?? []).filter((b) => b.failed > 0).map((b) => ({ x: ((new Date(b.t).getTime() - start) / (end - start)) * W, failed: b.failed }));
+  if (pts.length) area += `V${H} H${px(runStart)} Z`;
+  const fails = (data?.buckets ?? []).filter((b) => b.failed > 0).map((b) => ({ k: b.t, x: (new Date(b.t).getTime() - start) / span, w: bucketMs / span, failed: b.failed }));
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * top);
+  const xticks = [0, 0.25, 0.5, 0.75, 1].map((f) => ({ f, label: axisLabel(new Date(start + f * span), range) }));
   const sum = data?.summary;
   const h = hover !== null ? pts[hover] : null;
+  const hx = h ? (h.x0 + h.x1) / 2 : 0;
+  const unit = series === 'slowest' ? 'slowest' : 'average';
 
   return (
-    <section className="sp-group sp-metric" aria-label="Public API response time">
-      <h2>
-        Public API response time
-        <Segmented label="Time range" value={range} options={RANGES.map((r) => ({ key: r.key, label: r.label }))} onChange={pick} className="sp-range" />
-      </h2>
-      <div className="sp-metric-body">
-        <dl className="sp-stats">
-          <div><dt>Average</dt><dd>{sum?.avgMs != null ? `${sum.avgMs} ms` : '–'}</dd></div>
-          <div><dt>Slowest 5%</dt><dd>{sum?.p95Ms != null ? `${sum.p95Ms} ms` : '–'}</dd></div>
-          <div><dt>Fastest</dt><dd>{sum?.minMs != null ? `${sum.minMs} ms` : '–'}</dd></div>
-          <div><dt>Uptime</dt><dd>{sum?.uptimePercent != null ? `${sum.uptimePercent}%` : '–'}</dd></div>
-        </dl>
-        {failed && !data ? (
-          <p className="muted small">The response time history isn&rsquo;t available right now.</p>
-        ) : data && pts.length === 0 ? (
-          <p className="muted small">No checks recorded in this time range yet.</p>
-        ) : (
+    <section className="sp-card sp-metric" aria-label="Public API response time">
+      <div className="sp-card-head">
+        <div>
+          <h2>Response time</h2>
+          <p className="muted small">How long the public API takes to answer, checked by our server every minute.</p>
+        </div>
+        <div className="sp-controls">
+          <Segmented label="Show" value={series} options={[{ key: 'average', label: 'Average' }, { key: 'slowest', label: 'Slowest' }]} onChange={setSeries} className="sp-range" />
+          <Segmented label="Chart" value={view} options={[{ key: 'steps', label: 'Steps' }, { key: 'bars', label: 'Bars' }]} onChange={setView} className="sp-range" />
+          <Segmented label="Time range" value={range} options={RANGES.map((r) => ({ key: r.key, label: r.label }))} onChange={pick} className="sp-range" />
+        </div>
+      </div>
+      <dl className="sp-stats">
+        <div><dt>Average</dt><dd>{sum?.avgMs != null ? `${sum.avgMs} ms` : '–'}</dd></div>
+        <div><dt>Slowest 5%</dt><dd>{sum?.p95Ms != null ? `${sum.p95Ms} ms` : '–'}</dd></div>
+        <div><dt>Fastest</dt><dd>{sum?.minMs != null ? `${sum.minMs} ms` : '–'}</dd></div>
+        <div><dt>Uptime</dt><dd>{sum?.uptimePercent != null ? `${sum.uptimePercent}%` : '–'}</dd></div>
+      </dl>
+      {failed && !data ? (
+        <p className="muted small">The response time history isn&rsquo;t available right now.</p>
+      ) : data && pts.length === 0 ? (
+        <p className="muted small">No checks recorded in this time range yet.</p>
+      ) : (
+        <div className="sp-plot">
+          <div className="sp-yaxis" aria-hidden="true">
+            {[...ticks].reverse().map((t) => (
+              <span key={t}>{Math.round(t)} ms</span>
+            ))}
+          </div>
           <div className="sp-chart" onPointerLeave={() => setHover(null)}>
             <svg
               viewBox={`0 0 ${W} ${H}`}
@@ -125,28 +189,54 @@ function ResponseTime() {
               onPointerMove={(e) => {
                 if (!pts.length) return;
                 const r = e.currentTarget.getBoundingClientRect();
-                const x = ((e.clientX - r.left) / r.width) * W;
-                setHover(pts.reduce((best, p, i) => (Math.abs(p.x - x) < Math.abs(pts[best]!.x - x) ? i : best), 0));
+                const f = (e.clientX - r.left) / r.width;
+                setHover(pts.reduce((best, p, i) => (Math.abs((p.x0 + p.x1) / 2 - f) < Math.abs((pts[best]!.x0 + pts[best]!.x1) / 2 - f) ? i : best), 0));
               }}
             >
-              {pts.length > 1 && <path d={`${line} L${pts[pts.length - 1]!.x},${H} L${pts[0]!.x},${H} Z`} className="sp-spark-area" />}
-              <path d={line} className="sp-spark-line" vectorEffect="non-scaling-stroke" />
-              {fails.map((f) => (
-                <line key={f.x} x1={f.x} x2={f.x} y1="0" y2={H} className="sp-fail" vectorEffect="non-scaling-stroke" />
+              {ticks.map((t) => (
+                <line key={t} x1="0" x2={W} y1={py(t)} y2={py(t)} className="sp-grid" vectorEffect="non-scaling-stroke" />
               ))}
-              {h && <line x1={h.x} x2={h.x} y1="0" y2={H} className="sp-hover" vectorEffect="non-scaling-stroke" />}
+              {fails.map((f) => (
+                <rect key={f.k} x={px(f.x)} width={Math.max(px(f.w), 2)} y="0" height={H} className="sp-fail" />
+              ))}
+              {view === 'steps' ? (
+                <>
+                  <path d={area} className="sp-spark-area" />
+                  <path d={line} className="sp-spark-line" vectorEffect="non-scaling-stroke" />
+                </>
+              ) : (
+                pts.map((p) => <rect key={p.t} x={px(p.x0)} width={Math.max(px(p.x1 - p.x0) - 1, 1)} y={py(p.v)} height={H - py(p.v)} className="sp-bar" />)
+              )}
+              {h && <line x1={px(hx)} x2={px(hx)} y1="0" y2={H} className="sp-hover" vectorEffect="non-scaling-stroke" />}
             </svg>
             {h && (
-              <div className="sp-tip" style={{ left: `${(h.x / W) * 100}%` }} role="status">
-                <strong>{h.avgMs} ms</strong>
+              <div className="sp-tip" style={{ left: `${Math.min(Math.max(hx * 100, 12), 88)}%` }} role="status">
+                <strong>{h.v} ms {unit}</strong>
                 <span>{dayFmt.format(new Date(h.t))}</span>
+                {h.samples > 1 && <span>{h.samples} checks{h.maxMs != null && series === 'average' ? `, slowest ${h.maxMs} ms` : ''}{h.failed ? `, ${h.failed} failed` : ''}</span>}
               </div>
             )}
           </div>
-        )}
-      </div>
+          <div className="sp-xaxis" aria-hidden="true">
+            {xticks.map((x) => (
+              <span key={x.f}>{x.label}</span>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
+}
+
+function niceCeil(v: number) {
+  const mag = 10 ** Math.floor(Math.log10(v));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= v) return m * mag;
+  return 10 * mag;
+}
+const hm = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const dm = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' });
+function axisLabel(d: Date, range: Range) {
+  return range === '7d' ? dm.format(d) : hm.format(d);
 }
 
 async function ok(path: string): Promise<boolean> {
@@ -160,8 +250,8 @@ async function ok(path: string): Promise<boolean> {
 
 function Group({ title, rows }: { title: string; rows: ComponentRow[] }) {
   return (
-    <section className="sp-group" aria-label={title}>
-      <h2>{title}</h2>
+    <section className="sp-card sp-components" aria-label={title}>
+      <div className="sp-card-head"><h2>{title}</h2></div>
       <ul>
         {rows.map((r) => (
           <li key={r.name}>
@@ -231,13 +321,17 @@ export function StatusPage() {
       </header>
 
       <main className="sp-main">
-        <div className={`sp-banner sp-${state}`} role="status">
-          {BANNER[state]}
+        <div className={`sp-hero sp-${state}`} role="status">
+          <span className="sp-hero-dot" aria-hidden="true" />
+          <div>
+            <strong>{BANNER[state]}</strong>
+            <span className="muted small">{checkedAt ? `Checked ${timeFmt.format(checkedAt)}, refreshes every minute` : 'Checking…'}</span>
+          </div>
         </div>
 
         <Group title="SkyStats" rows={ours} />
         <ResponseTime />
-        <a className="sp-group sp-link" href="https://status.hypixel.net" target="_blank" rel="noreferrer">
+        <a className="sp-card sp-link" href="https://status.hypixel.net" target="_blank" rel="noreferrer">
           <span className="sp-name">
             Hypixel status
             <span className="sp-desc">Server and API status from Hypixel</span>
@@ -246,7 +340,6 @@ export function StatusPage() {
         </a>
 
         <p className="sp-foot muted small">
-          {checkedAt ? `Last checked ${timeFmt.format(checkedAt)}, refreshes every minute.` : 'Checking…'} ·{' '}
           <a href={home}>skystats.cc</a>
         </p>
       </main>
