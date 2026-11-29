@@ -1,24 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAccountTheme } from '../lib/accountTheme';
-import { avatarUrl } from '../lib/format';
-import { statusHref } from '../lib/links';
+import { api } from '../lib/api';
 import { Link, navigate, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { useIsStaff } from '../lib/staff';
 import { Badge, Switch } from '../ui';
-import { AppearancePicker } from './AppearancePicker';
+import { Avatar, useIdentity } from './Avatar';
+
+interface Alt {
+  uuid: string;
+  username: string | null;
+  current: boolean;
+}
 
 /** Bottom-left account button: opens quick options instead of jumping straight to Settings */
 export function ProfileMenu() {
-  const { account, logout } = useSession();
+  const { account, logout, reload } = useSession();
+  const me = useIdentity();
   const staff = useIsStaff();
   const { canTheme, perks, setPerks } = useAccountTheme();
   const path = usePath();
   const [open, setOpen] = useState(false);
+  const [alts, setAlts] = useState<Alt[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setOpen(false), [path]);
+  // Minecraft accounts that share this Discord user, for a quick switch
+  useEffect(() => {
+    if (!open || !account) return;
+    api.discord.accounts().then((r) => setAlts(r.accounts)).catch(() => setAlts([]));
+  }, [open, account?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
@@ -38,23 +50,36 @@ export function ProfileMenu() {
     };
   }, [open]);
 
-  if (!account) return null;
+  if (!account || !me) return null;
+  const switchTo = async (uuid: string) => {
+    await api.discord.switchTo(uuid);
+    setOpen(false);
+    await reload();
+  };
   return (
     <div className="profile-menu-wrap" ref={root}>
       {open && (
         <div className="profile-menu" id="profile-menu" role="region" aria-label="Account menu">
           <div className="profile-menu-head">
-            <img src={avatarUrl(account.uuid, 36)} alt="" width={36} height={36} />
+            <Avatar src={me.image} size={36} className={me.isDiscord ? 'avatar-round' : ''} />
             <span>
-              <strong>{account.username}</strong>
+              <strong>{me.name}</strong>
+              {me.handle && <span className="muted small">{me.handle}</span>}
               {canTheme ? <Badge tone="accent">Pro / Max</Badge> : <span className="muted small">Free plan</span>}
             </span>
           </div>
 
-          <div className="profile-menu-section">
-            <span className="profile-menu-label">Appearance</span>
-            <AppearancePicker />
-          </div>
+          {alts.length > 1 && (
+            <div className="profile-menu-section">
+              <span className="profile-menu-label">Playing as</span>
+              {alts.map((a) => (
+                <button key={a.uuid} type="button" className={`profile-alt ${a.current ? 'on' : ''}`} aria-pressed={a.current} onClick={() => !a.current && void switchTo(a.uuid)}>
+                  <span>{a.username ?? a.uuid.slice(0, 8)}</span>
+                  {a.current && <span className="muted small">current</span>}
+                </button>
+              ))}
+            </div>
+          )}
 
           {canTheme && (
             <div className="profile-menu-section">
@@ -63,18 +88,18 @@ export function ProfileMenu() {
           )}
 
           <nav className="profile-menu-links" aria-label="Account">
+            <Link href="/profile">Profile</Link>
             <Link href="/settings">Settings</Link>
             {staff && <Link href="/staff">Admin</Link>}
-            <a href={statusHref()}>Status</a>
             <button type="button" onClick={() => void logout().then(() => navigate('/'))}>Sign out</button>
           </nav>
         </div>
       )}
       <button ref={button} type="button" className="side-user" aria-expanded={open} aria-controls="profile-menu" title="Account menu" onClick={() => setOpen((o) => !o)}>
-        <img src={avatarUrl(account.uuid, 26)} alt="" width={26} height={26} />
+        <Avatar src={me.image} size={26} className={me.isDiscord ? 'avatar-round' : ''} />
         <span className="side-user-text">
-          <strong>{account.username}</strong>
-          <span>Signed in</span>
+          <strong>{me.name}</strong>
+          <span>{me.handle ?? 'Signed in'}</span>
         </span>
         <svg className="side-user-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 15l6-6 6 6" />

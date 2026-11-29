@@ -3,8 +3,30 @@ import { SkystatsApiError } from '@skystats/api-client';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api } from './api';
 
+/** The signed-in person's Discord profile. One Discord user can have several Minecraft accounts, so this is "you". */
+export interface DiscordProfile {
+  linked: boolean;
+  name: string | null;
+  username: string | null;
+  avatarUrl: string | null;
+}
+
+async function loadDiscordProfile(): Promise<DiscordProfile | null> {
+  try {
+    // avatarUrl and discordName are newer than the generated API client, so this is read directly
+    const res = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/v1/me/discord`, { credentials: 'include' });
+    if (!res.ok) return null;
+    const d = (await res.json()) as { linked?: boolean; discordName?: string | null; discordUsername?: string | null; avatarUrl?: string | null };
+    return { linked: d.linked === true, name: d.discordName ?? d.discordUsername ?? null, username: d.discordUsername ?? null, avatarUrl: d.avatarUrl ?? null };
+  } catch {
+    return null;
+  }
+}
+
 interface Session {
   account: Account | null;
+  /** Discord profile of the signed-in account (null while loading or if Discord isn't linked) */
+  discord: DiscordProfile | null;
   /** Signed up with Discord, Minecraft not paired yet */
   pending: PendingSignup | null;
   loading: boolean;
@@ -40,6 +62,7 @@ const SessionContext = createContext<Session | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [pending, setPending] = useState<PendingSignup | null>(null);
+  const [discord, setDiscord] = useState<DiscordProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
@@ -47,9 +70,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAccount(await api.me.get());
       setPending(null);
       rotateDaily();
+      void loadDiscordProfile().then((d) => setDiscord(d?.linked ? d : null));
     } catch (err) {
       if (err instanceof SkystatsApiError && err.status === 401) {
         setAccount(null);
+        setDiscord(null);
         setPending(await api.discord.pending().catch(() => null));
       }
     } finally {
@@ -61,6 +86,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await api.auth.logout().catch(() => {});
     await api.discord.cancelPending().catch(() => {});
     setAccount(null);
+    setDiscord(null);
     setPending(null);
   }, []);
 
@@ -69,7 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   return (
-    <SessionContext.Provider value={{ account, pending, loading, setAccount, reload, logout }}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={{ account, discord, pending, loading, setAccount, reload, logout }}>{children}</SessionContext.Provider>
   );
 }
 
