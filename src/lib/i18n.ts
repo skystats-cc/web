@@ -1,22 +1,8 @@
 // i18n scaffold. Everything is English (UK) for now; add a dictionary and pick it from
 // navigator.language when a translation is ready. Missing keys fall back to English.
 const enGB = {
-  'nav.status': 'Status',
-  'nav.bazaar': 'Bazaar',
-  'nav.methods': 'Methods',
-  'nav.leaderboards': 'Leaderboards',
-  'nav.profiles': 'My profiles',
-  'nav.alerts': 'Alerts',
-  'nav.plans': 'Plans',
-  'nav.settings': 'Settings',
-  'nav.developers': 'Developers',
-  'nav.news': 'News',
-  'palette.placeholder': 'Go to a page or search the bazaar…',
-  'palette.hint': 'Ctrl K',
-  'shortcuts.title': 'Keyboard shortcuts',
   'common.loading': 'Loading…',
   'common.close': 'Close',
-  'chart.export': 'Download chart',
 } as const;
 export type MessageKey = keyof typeof enGB;
 

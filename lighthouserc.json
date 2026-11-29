@@ -3,7 +3,7 @@
     "collect": {
       "staticDistDir": "./dist",
       "isSinglePageApplication": true,
-      "url": ["http://localhost/", "http://localhost/pricing", "http://localhost/privacy"],
+      "url": ["http://localhost/", "http://localhost/privacy"],
       "numberOfRuns": 1
     },
     "assert": {

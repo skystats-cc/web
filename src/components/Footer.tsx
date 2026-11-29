@@ -2,28 +2,15 @@ import { Link } from '../lib/router';
 
 const COLUMNS: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
   {
-    title: 'Explore',
-    links: [
-      { href: '/bazaar', label: 'Bazaar' },
-      { href: '/methods', label: 'Money methods' },
-      { href: '/leaderboards', label: 'Leaderboards' },
-      { href: '/wrapped', label: 'Wrapped' },
-    ],
-  },
-  {
     title: 'Account',
     links: [
-      { href: '/me', label: 'My profiles' },
-      { href: '/alerts', label: 'Alerts' },
       { href: '/link', label: 'Link Minecraft' },
       { href: '/settings', label: 'Settings' },
-      { href: '/pricing', label: 'Plans' },
     ],
   },
   {
     title: 'Resources',
     links: [
-      { href: '/developers', label: 'API and developers' },
       { href: '/', label: 'SkyStats status' },
       { href: 'https://status.hypixel.net', label: 'Hypixel status', external: true },
     ],

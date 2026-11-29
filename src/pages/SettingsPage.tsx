@@ -1,7 +1,5 @@
-import { DisplaySection } from '../components/DisplaySection';
-import type { PrivacySettings } from '@skystats/api-client';
+import type { Entitlement, PrivacySettings } from '@skystats/api-client';
 import { useEffect, useState } from 'react';
-import { DiscordSection, ProfileLookSection, SessionsSection } from '../components/AccountSections';
 import { api } from '../lib/api';
 import { Link, navigate } from '../lib/router';
 import { useSession } from '../lib/session';
@@ -18,15 +16,18 @@ const FIELDS: { key: keyof PrivacySettings; title: string; help: string }[] = [
 ];
 
 export function SettingsPage() {
-  const { account, loading, setAccount } = useSession();
+  const { account, loading, setAccount, logout } = useSession();
   const [s, setS] = useState<PrivacySettings | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [confirm, setConfirm] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [plan, setPlan] = useState<Entitlement | null>(null);
 
   useEffect(() => {
-    if (account) api.me.privacy().then(setS).catch(() => setError("Couldn't load your settings."));
+    if (!account) return;
+    api.me.privacy().then(setS).catch(() => setError("Couldn't load your settings."));
+    api.billing.entitlement().then(setPlan).catch(() => setPlan(null));
   }, [account?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <main className="wrap narrow" />;
@@ -37,7 +38,6 @@ export function SettingsPage() {
           <h2>Sign in to change your privacy settings</h2>
           <Link href="/link" className="button">Link Minecraft</Link>
         </section>
-        <DisplaySection />
       </main>
     );
   }
@@ -51,6 +51,14 @@ export function SettingsPage() {
       setError("Couldn't save that change.");
     } finally {
       setSaving(null);
+    }
+  }
+
+  async function openBillingPortal() {
+    try {
+      window.location.href = (await api.billing.portal()).url;
+    } catch {
+      setError('The billing portal isn\u2019t available right now.');
     }
   }
 
@@ -90,17 +98,23 @@ export function SettingsPage() {
             </li>
           ))}
         </ul>
-        {s?.profilePublic && (
-          <p className="small">
-            Your public link: <Link href={`/p/${account.username}`}>skystats.cc/p/{account.username}</Link>
-          </p>
-        )}
       </section>
 
-      <DisplaySection />
-      <ProfileLookSection />
-      <DiscordSection />
-      <SessionsSection />
+      {plan && plan.tier !== 'free' && (
+        <section className="card">
+          <h2>Billing</h2>
+          <p className="muted small">You&rsquo;re on <span className="cap">{plan.tier}</span>. Change or cancel your plan and see invoices in the Stripe billing portal.</p>
+          <button onClick={() => void openBillingPortal()}>Manage billing</button>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>Sign out</h2>
+        <p className="muted small">Signs this browser out of {account.username}.</p>
+        <button className="ghost" onClick={() => void logout().then(() => navigate('/'))}>
+          Sign out
+        </button>
+      </section>
 
       <section className="card">
         <h2>Download your data</h2>

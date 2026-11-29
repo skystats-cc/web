@@ -1,9 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const products = [
-  { id: 'ENCHANTED_DIAMOND', name: 'Enchanted Diamond', buyPrice: 172000, sellPrice: 165000, margin: 7000, buyVolume: 1, sellVolume: 1, buyMovingWeek: 1, sellMovingWeek: 1, buyOrders: 1, sellOrders: 1, updatedAt: new Date().toISOString() },
-];
-
 async function mockApi(page: Page) {
   await page.route('**/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -13,12 +9,6 @@ async function mockApi(page: Page) {
         return json({ indicator: 'none', description: 'All systems operational', components: [], incidents: [], checkedAt: new Date().toISOString() });
       case '/v1/me':
         return json({ error: 'unauthorized', message: 'Sign in required' }, 401);
-      case '/v1/flags':
-        return json({ flags: {} });
-      case '/v1/bazaar':
-        return json({ products });
-      case '/v1/news':
-        return json({ news: [{ id: 'https://hypixel.net/threads/1', title: 'SkyBlock 0.23.1', publishedAt: new Date().toISOString() }] });
       default:
         return json({ error: 'not_found', message: 'mocked' }, 404);
     }
@@ -32,28 +22,17 @@ test('home page shows Hypixel status', async ({ page }) => {
   await expect(page.getByText('All systems operational').first()).toBeVisible();
 });
 
-test('command palette finds a bazaar item and opens it', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'keyboard shortcut test is desktop only');
-  await page.goto('/');
-  await page.keyboard.press('Control+k');
-  await page.getByRole('dialog', { name: 'Command palette' }).getByRole('textbox').fill('diam');
-  await page.getByRole('option', { name: /Enchanted Diamond/ }).click();
-  await expect(page).toHaveURL(/\/bazaar\/ENCHANTED_DIAMOND/);
+test('removed pages fall back to the home page', async ({ page }) => {
+  for (const path of ['/bazaar', '/developers', '/me']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('SkyBlock money tracking, done properly.');
+  }
 });
 
-test('keyboard shortcut list opens with ?', async ({ page, isMobile }) => {
+test('signed-out sidebar offers Discord sign-in', async ({ page, isMobile }) => {
   test.skip(isMobile, 'desktop only');
   await page.goto('/');
-  await page.keyboard.press('Shift+?');
-  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
-});
-
-test('theme setting applies and survives a reload', async ({ page }) => {
-  await page.goto('/settings');
-  await page.getByLabel('Theme').selectOption('light');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('link', { name: 'Continue with Discord' }).first()).toHaveAttribute('href', /discord/);
 });
 
 test('mobile menu opens', async ({ page, isMobile }) => {
@@ -61,15 +40,8 @@ test('mobile menu opens', async ({ page, isMobile }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Menu' }).click();
   await expect(page.locator('#main-nav')).toBeVisible();
-  await page.locator('#main-nav').getByText('Bazaar').click();
-  await expect(page).toHaveURL(/\/bazaar$/);
-});
-
-test('news drawer lists patch notes', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'desktop only');
-  await page.goto('/');
-  await page.getByRole('button', { name: 'News' }).click();
-  await expect(page.getByRole('link', { name: 'SkyBlock 0.23.1' })).toBeVisible();
+  await page.locator('#main-nav').getByText('Home').click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('top bar and sidebar items never wrap onto two lines', async ({ page }) => {
@@ -109,12 +81,3 @@ test('Discord sign-up: pair Minecraft, then the paired screen', async ({ page })
   await expect(page.getByRole('heading', { name: 'All paired' })).toBeVisible();
 });
 
-test('staff panel is hidden from players without the staff role', async ({ page }) => {
-  await page.route('**/v1/me/staff', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"staff":false}' }));
-  await page.route('**/v1/me', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ uuid: '0123456789abcdef0123456789abcdef', username: 'Tester', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() }) }),
-  );
-  await page.goto('/staff');
-  await expect(page.getByText('Page not found')).toBeVisible();
-  await expect(page.locator('#main-nav').getByText('Staff')).toHaveCount(0);
-});
