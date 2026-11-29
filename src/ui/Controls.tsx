@@ -41,7 +41,21 @@ export function Segmented<K extends string>({ label, value, options, onChange, c
 /** On/off switch with a label and optional hint */
 export function Switch({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} className="ui-switch" onClick={() => onChange(!checked)}>
+    // A div, not a button: a button's height doesn't follow wrapped text inside it
+    <div
+      role="switch"
+      tabIndex={0}
+      aria-checked={checked}
+      aria-label={label}
+      className="ui-switch"
+      onClick={() => onChange(!checked)}
+      onKeyDown={(e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          onChange(!checked);
+        }
+      }}
+    >
       <span className="ui-switch-text">
         <strong>{label}</strong>
         {hint && <span>{hint}</span>}
@@ -49,6 +63,6 @@ export function Switch({ checked, onChange, label, hint }: { checked: boolean; o
       <span className="ui-switch-track" aria-hidden>
         <span className="ui-switch-knob" />
       </span>
-    </button>
+    </div>
   );
 }

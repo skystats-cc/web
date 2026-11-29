@@ -11,6 +11,13 @@ async function mockApi(page: Page) {
         return json({ error: 'unauthorized', message: 'Sign in required' }, 401);
       case '/v1/api/status':
         return json({ api: 'ok', version: null, upstream: null, docs: '' });
+      case '/v1/api/latency':
+        return json({
+          range: url.searchParams.get('range') ?? '1h',
+          bucketSeconds: 60,
+          buckets: Array.from({ length: 30 }, (_, i) => ({ t: new Date(Date.now() - (30 - i) * 60_000).toISOString(), avgMs: 40 + (i % 5), maxMs: 60, samples: 1, failed: 0 })),
+          summary: { samples: 30, avgMs: 42, p95Ms: 44, minMs: 40, uptimePercent: 100 },
+        });
       case '/v1/news':
         return json({ news: [{ id: 'https://hypixel.net/threads/1', title: 'SkyBlock 0.23.1', publishedAt: new Date().toISOString() }] });
       default:
@@ -37,21 +44,31 @@ test('home page shows the changelog and SkyBlock updates', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Changelog' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'SkyBlock 0.23.1' })).toBeVisible();
-  await expect(page.getByText('SkyBlock is up').first()).toBeVisible();
+  // The top bar has quick links, not a SkyBlock status
+  await expect(page.getByText('SkyBlock is up')).toHaveCount(0);
+  await expect(page.locator('nav.topbar-links a')).toHaveCount(3); // hidden on phones, where the drawer has them
 });
 
-test('download page lists a jar per Minecraft version', async ({ page }) => {
+test('download page has a version picker with install steps', async ({ page }) => {
   await page.goto('/download');
-  await expect(page.getByRole('heading', { name: 'Version 0.1.0' })).toBeVisible();
-  await expect(page.getByText('Minecraft 26.3')).toBeVisible();
-  await expect(page.getByText('Minecraft 26.2')).toBeVisible();
+  await expect(page.getByText('SkyStats 0.1.0 for Minecraft 26.3')).toBeVisible(); // newest Minecraft version first
+  await page.getByRole('radio', { name: '26.2' }).click();
+  await expect(page.getByText('SkyStats 0.1.0 for Minecraft 26.2')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '2. Install' })).toBeVisible();
+  await page.getByRole('radio', { name: 'macOS' }).click();
+  await expect(page.getByText('~/Library/Application Support/minecraft/mods')).toBeVisible();
 });
 
 test('status page shows SkyStats components, a way back and a Hypixel link', async ({ page }) => {
   await page.goto('/status');
   await expect(page.getByRole('status')).toHaveText('All systems operational');
   await expect(page.getByRole('region', { name: 'SkyStats' }).getByText('Database')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Public API response time' })).toContainText(/\d+ ms/);
+  const rt = page.getByRole('region', { name: 'Public API response time' });
+  await expect(rt).toContainText('42 ms');
+  await rt.getByRole('radio', { name: '7 days' }).click();
+  await expect(rt.getByRole('radio', { name: '7 days' })).toHaveAttribute('aria-checked', 'true');
+  await expect(rt).not.toContainText('measured from your browser');
   await expect(page.getByRole('link', { name: /Back to SkyStats/ })).toHaveAttribute('href', '/');
   await expect(page.getByRole('link', { name: /Hypixel status/ })).toHaveAttribute('href', 'https://status.hypixel.net');
   await expect(page.getByRole('region', { name: 'Hypixel' })).toHaveCount(0);
@@ -195,7 +212,7 @@ test('staff can open the admin area and give a player Max', async ({ page }) => 
   expect(sent).toEqual({ tier: 'max', days: 90 });
 });
 
-test('profile menu gives quick options: appearance, perks, sign out', async ({ page }) => {
+test('profile menu gives quick options: perks, links, sign out', async ({ page }) => {
   const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/v1/me', (r) => r.fulfill(json(account)));
@@ -217,10 +234,7 @@ test('profile menu gives quick options: appearance, perks, sign out', async ({ p
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Admin' })).toHaveCount(0); // not staff
 
-  await menu.getByRole('radio', { name: 'OLED' }).click();
-  await expect(html).toHaveAttribute('data-theme', 'oled');
-  await menu.getByRole('radio', { name: 'Light' }).click();
-  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(menu.getByRole('radiogroup', { name: 'Appearance' })).toHaveCount(0);
 
   await menu.getByRole('switch', { name: /Show my perks/ }).click();
   await expect.poll(() => html.evaluate((e) => e.style.getPropertyValue('--accent'))).toBe('');
@@ -233,4 +247,6 @@ test('profile menu gives quick options: appearance, perks, sign out', async ({ p
   await menu.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(menu).toHaveCount(0); // closes on navigation
+  await page.getByRole('radio', { name: 'OLED' }).click(); // appearance lives in Settings
+  await expect(html).toHaveAttribute('data-theme', 'oled');
 });

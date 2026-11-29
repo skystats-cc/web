@@ -4,18 +4,24 @@ import { api } from '../lib/api';
 import { Link, navigate } from '../lib/router';
 import { AppearancePicker } from '../components/AppearancePicker';
 import { ThemePicker } from '../components/ThemePicker';
+import { usePrefs, type NumberStyle } from '../lib/prefs';
 import { useSession } from '../lib/session';
-import { Button, Card, ChoiceDialog, ConfirmDialog, DangerRow, DangerZone, Notice, PageHeader, type ChoiceOption } from '../ui';
+import { Button, Card, ChoiceDialog, ConfirmDialog, DangerRow, DangerZone, Notice, PageHeader, Segmented, Switch, type ChoiceOption } from '../ui';
+import { AccountCard } from './settings/AccountCard';
+import { ApiKeysCard } from './settings/ApiKeysCard';
+import { NotificationsCard } from './settings/NotificationsCard';
+import { PlanCard } from './settings/PlanCard';
 
-const FIELDS: { key: keyof PrivacySettings; title: string; help: string }[] = [
-  { key: 'trackingEnabled', title: 'Record my money history', help: 'The SkyStats mod sends your purse and bank while you play. Turn this off to stop recording.' },
-  { key: 'hideBank', title: 'Hide my coins from my co-op', help: 'Co-op members on SkyStats won’t see your purse or personal bank.' },
-  { key: 'profilePublic', title: 'Public profile', help: 'Anyone can see a summary of your profiles at your public link and through the Discord bot.' },
-  { key: 'showOnLeaderboards', title: 'Show me on leaderboards', help: 'Your name and coin gains can appear on public leaderboards.' },
-  { key: 'allowActivityPings', title: 'Let my co-op get activity alerts', help: 'Co-op members can be told when you come online or start grinding.' },
-  { key: 'discordPublic', title: 'Show my Minecraft name on Discord', help: 'People can find your Minecraft name with the bot\u2019s /whois, and you get the \u201cLinked\u201d role in the SkyStats server.' },
-  { key: 'activityInsights', title: 'Label my sessions by activity', help: 'SkyStats guesses whether each session was farming, mining, combat and so on, from the drops the mod sees. Off unless you turn it on.' },
-  { key: 'showTierRole', title: 'Show my plan as a Discord role', help: 'You get a Pro or Max role in the SkyStats Discord server.' },
+type Group = 'recording' | 'sharing';
+const FIELDS: { key: keyof PrivacySettings; title: string; help: string; group: Group }[] = [
+  { key: 'trackingEnabled', title: 'Record my money history', help: 'The SkyStats mod sends your purse and bank while you play. Turn this off to stop recording.', group: 'recording' },
+  { key: 'activityInsights', title: 'Label my sessions by activity', help: 'SkyStats guesses whether each session was farming, mining, combat and so on, from the drops the mod sees. Off unless you turn it on.', group: 'recording' },
+  { key: 'hideBank', title: 'Hide my coins from my co-op', help: 'Co-op members on SkyStats won’t see your purse or personal bank.', group: 'sharing' },
+  { key: 'profilePublic', title: 'Public profile', help: 'Anyone can see a summary of your profiles at your public link and through the Discord bot.', group: 'sharing' },
+  { key: 'showOnLeaderboards', title: 'Show me on leaderboards', help: 'Your name and coin gains can appear on public leaderboards.', group: 'sharing' },
+  { key: 'allowActivityPings', title: 'Let my co-op get activity alerts', help: 'Co-op members can be told when you come online or start grinding.', group: 'sharing' },
+  { key: 'discordPublic', title: 'Show my Minecraft name on Discord', help: 'People can find your Minecraft name with the bot’s /whois, and you get the “Linked” role in the SkyStats server.', group: 'sharing' },
+  { key: 'showTierRole', title: 'Show my plan as a Discord role', help: 'You get a Pro or Max role in the SkyStats Discord server.', group: 'sharing' },
 ];
 
 type DataScope = 'money' | 'activity' | 'notifications';
@@ -25,6 +31,8 @@ const DATA_OPTIONS: ChoiceOption<DataScope>[] = [
   { key: 'notifications', label: 'Notifications', description: 'Alerts and messages SkyStats has sent you.' },
 ];
 const SCOPE_NAMES: Record<DataScope, string> = { money: 'money history', activity: 'activity', notifications: 'notifications' };
+
+const SECTIONS: [string, string][] = [['account', 'Account'], ['privacy', 'Privacy'], ['preferences', 'Preferences'], ['plan', 'Plan and data'], ['danger', 'Danger zone']];
 
 type Pending = null | 'sessions' | 'discord' | 'data' | 'account';
 
@@ -48,6 +56,7 @@ export function SettingsPage() {
   const [plan, setPlan] = useState<Entitlement | null>(null);
   const [discordLinked, setDiscordLinked] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
+  const prefs = usePrefs();
 
   useEffect(() => {
     if (!account) return;
@@ -56,7 +65,7 @@ export function SettingsPage() {
     api.discord.status().then((d) => setDiscordLinked(d.linked)).catch(() => setDiscordLinked(false));
   }, [account?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading) return <main className="wrap narrow" />;
+  if (loading) return <main className="wrap settings-page" />;
   if (!account) {
     return (
       <main className="wrap narrow">
@@ -79,77 +88,92 @@ export function SettingsPage() {
     }
   }
 
-  async function openBillingPortal() {
-    try {
-      window.location.href = (await api.billing.portal()).url;
-    } catch {
-      setError('The billing portal isn\u2019t available right now.');
-    }
-  }
-
   const close = () => setPending(null);
+  const privacyCard = (title: string, group: Group, note: string) => (
+    <Card title={title}>
+      <p className="muted small">{note}</p>
+      <div className="set-switches">
+        {FIELDS.filter((f) => f.group === group).map((f) => (
+          <Switch key={f.key} checked={s?.[f.key] ?? false} onChange={() => void toggle(f.key)} label={f.title} hint={f.help} />
+        ))}
+      </div>
+    </Card>
+  );
 
   return (
-    <main className="wrap narrow">
+    <main className="wrap settings-page">
       <PageHeader
-        title="Settings, privacy and data"
+        title="Settings"
         lede={<>Everything that shares your data is off until you turn it on. Read the <Link href="/privacy">privacy notice</Link> to see what we keep and why.</>}
       />
       {error && <Notice tone="bad">{error}</Notice>}
       {done && <Notice tone="good">{done}</Notice>}
 
-      <Card title="Privacy">
-        <ul className="settings">
-          {FIELDS.map((f) => (
-            <li key={f.key}>
-              <div>
-                <strong>{f.title}</strong>
-                <p className="muted small">{f.help}</p>
-              </div>
-              <label className="switch">
-                <input type="checkbox" checked={s?.[f.key] ?? false} disabled={!s || saving !== null} onChange={() => void toggle(f.key)} />
-                <span className="slider" aria-hidden />
-                <span className="sr-only">{f.title}</span>
-              </label>
-            </li>
+      <div className="set-layout">
+        <nav className="set-nav" aria-label="Settings sections">
+          {SECTIONS.map(([id, label]) => (
+            <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{label}</a>
           ))}
-        </ul>
-      </Card>
+        </nav>
 
-      <Card title="Appearance">
-        <p className="muted small">Light, dark, pure-black OLED, or follow your device. Saved on this device.</p>
-        <AppearancePicker />
-      </Card>
+        <div className="set-content">
+          <section id="account" className="set-section" aria-label="Account">
+            <div className="set-grid">
+              <AccountCard onDisconnect={() => setPending('discord')} />
+              <Card title="Sessions">
+                <p className="muted small">Signed in on this browser as {account.username}.</p>
+                <div className="set-actions">
+                  <Button variant="secondary" onClick={() => void logout().then(() => navigate('/'))}>Sign out</Button>
+                  <Button variant="secondary" onClick={() => setPending('sessions')}>Sign out everywhere else</Button>
+                </div>
+              </Card>
+            </div>
+          </section>
 
-      <ThemePicker />
+          <section id="privacy" className="set-section" aria-label="Privacy">
+            <div className="set-grid">
+              {privacyCard('Recording', 'recording', 'What the mod records about you while you play.')}
+              {privacyCard('Sharing', 'sharing', 'What other people can see. All of it starts off.')}
+            </div>
+          </section>
 
-      {plan && plan.tier !== 'free' && (
-        <Card title="Billing">
-          <p className="muted small">You&rsquo;re on <span className="cap">{plan.tier}</span>. Change or cancel your plan and see invoices in the Stripe billing portal.</p>
-          <Button onClick={() => void openBillingPortal()}>Manage billing</Button>
-        </Card>
-      )}
+          <section id="preferences" className="set-section" aria-label="Preferences">
+            <div className="set-grid">
+              <NotificationsCard />
+              <div className="set-col">
+                <Card title="Display">
+                  <p className="muted small">Saved on this device.</p>
+                  <AppearancePicker />
+                  <Segmented
+                    label="Number style"
+                    value={prefs.numbers}
+                    options={[{ key: 'compact', label: 'Compact (1.2M)' }, { key: 'full', label: 'Full (1,200,000)' }]}
+                    onChange={(n: NumberStyle) => prefs.set({ numbers: n })}
+                  />
+                  <Switch checked={prefs.palette === 'colourblind'} onChange={(v) => prefs.set({ palette: v ? 'colourblind' : 'default' })} label="Colour-blind friendly colours" hint="Blue and orange instead of green and red." />
+                </Card>
+                <ThemePicker />
+              </div>
+            </div>
+          </section>
 
-      <Card title="Your data">
-        <p className="muted small">A JSON file with your account, profiles, money history, sessions, plan and the log of privacy changes. Free on every plan.</p>
-        <Button href="/v1/me/export" download>
-          Download my data
-        </Button>
-      </Card>
+          <section id="plan" className="set-section" aria-label="Plan and data">
+            <div className="set-grid">
+              <div className="set-col">
+                <PlanCard plan={plan} />
+                <Card title="Your data">
+                  <p className="muted small">A JSON file with your account, profiles, money history, sessions, plan and the log of privacy changes. Free on every plan.</p>
+                  <Button href="/v1/me/export" download>
+                    Download my data
+                  </Button>
+                </Card>
+              </div>
+              <ApiKeysCard />
+            </div>
+          </section>
 
-      <Card title="Sign out">
-        <p className="muted small">Signs this browser out of {account.username}.</p>
-        <Button variant="secondary" onClick={() => void logout().then(() => navigate('/'))}>
-          Sign out
-        </Button>
-      </Card>
-
-      <DangerZone>
-        <DangerRow
-          title="Sign out everywhere else"
-          description="Ends every other website session. The mod on your computer stays signed in."
-          action={<Button variant="danger-outline" onClick={() => setPending('sessions')}>Sign out others</Button>}
-        />
+          <section id="danger" className="set-section" aria-label="Danger zone">
+            <DangerZone>
         {discordLinked && (
           <DangerRow
             title="Disconnect Discord"
@@ -168,6 +192,10 @@ export function SettingsPage() {
           action={<Button variant="danger-outline" onClick={() => setPending('account')}>Delete account</Button>}
         />
       </DangerZone>
+          </section>
+        </div>
+      </div>
+
 
       <ConfirmDialog
         open={pending === 'sessions'}
