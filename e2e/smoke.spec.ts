@@ -47,11 +47,14 @@ test('download page lists a jar per Minecraft version', async ({ page }) => {
   await expect(page.getByText('Minecraft 26.2')).toBeVisible();
 });
 
-test('status page shows SkyStats and Hypixel components', async ({ page }) => {
+test('status page shows SkyStats components, a way back and a Hypixel link', async ({ page }) => {
   await page.goto('/status');
   await expect(page.getByRole('status')).toHaveText('All systems operational');
   await expect(page.getByRole('region', { name: 'SkyStats' }).getByText('Database')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Public API response time' })).toContainText(/\d+ ms/);
+  await expect(page.getByRole('link', { name: /Back to SkyStats/ })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('link', { name: /Hypixel status/ })).toHaveAttribute('href', 'https://status.hypixel.net');
+  await expect(page.getByRole('region', { name: 'Hypixel' })).toHaveCount(0);
 });
 
 test('a paid account can theme the site', async ({ page }) => {
@@ -149,3 +152,40 @@ test('danger zone deletes chosen data through a pop-up', async ({ page }) => {
   expect(sent).toEqual({ scopes: ['money'], confirm: 'DELETE' });
 });
 
+
+test('staff can open the admin area and give a player Max', async ({ page }) => {
+  const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  let sent: unknown = null;
+  await page.route('**/v1/me', (r) => r.fulfill(json(account)));
+  await page.route('**/v1/me/staff', (r) => r.fulfill(json({ staff: true })));
+  await page.route('**/v1/staff/overview', (r) => r.fulfill(json({ counts: { accounts: 1284, newThisWeek: 63 }, plans: [{ tier: 'max', status: 'comp', n: 3 }], lateJobs: [] })));
+  await page.route('**/v1/staff/server', (r) =>
+    r.fulfill(json({
+      host: { hostname: 'laptop', cores: 8, cpuPercent: 12, load: { one: 0.5, five: 0.4, fifteen: 0.3 }, memory: { total: 16e9, used: 4e9, available: 12e9, swapTotal: 0, swapUsed: 0 }, disk: null, uptimeSeconds: 3600, battery: null, temperatureC: null, api: { rss: 1e8, heapUsed: 5e7, uptimeSeconds: 60, node: 'v22' }, history: [], sampleEverySeconds: 15 },
+      database: { sizeBytes: 1e9, connections: 5, maxConnections: 100, uptimeSeconds: 3600, biggest: [] },
+      queues: [],
+    })),
+  );
+  await page.route('**/v1/staff/users?**', (r) =>
+    r.fulfill(json({ users: [{ accountId: '11111111-1111-4111-8111-111111111111', uuid: '069a79f444e94726a5befca90e38aaf5', username: 'Notch', createdAt: '2026-11-20T10:00:00Z', bannedAt: null, modLastSeenAt: null, tier: 'free', status: 'none', discordUsername: null }] })),
+  );
+  await page.route('**/v1/staff/users/*/membership', async (r) => {
+    sent = r.request().postDataJSON();
+    await r.fulfill(json({ tier: 'max', status: 'comp', currentPeriodEnd: null, cancelAtPeriodEnd: true, graceUntil: null, retentionDays: null, features: [] }));
+  });
+  await page.goto('/staff');
+  await expect(page.locator('a.side-link[href="/staff"]')).toHaveCount(1);
+  await expect(page.getByText('1,284')).toBeVisible();
+  await expect(page.getByText('laptop · up')).toBeVisible();
+  await page.getByRole('tab', { name: 'Players and plans' }).click();
+  await page.getByRole('searchbox').fill('Notch');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: 'Change plan' }).click();
+  const dialog = page.getByRole('dialog', { name: "Change Notch's plan" });
+  await dialog.getByText('Max', { exact: true }).click();
+  await dialog.getByRole('radio', { name: '90 days' }).click();
+  await dialog.getByRole('button', { name: 'Give Max for 90 days' }).click();
+  await expect(page.getByText('Notch now has Max.')).toBeVisible();
+  expect(sent).toEqual({ tier: 'max', days: 90 });
+});
