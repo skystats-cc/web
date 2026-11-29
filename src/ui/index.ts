@@ -3,6 +3,7 @@
 export { Button, type ButtonSize, type ButtonVariant } from './Button';
 export { Card } from './Card';
 export { ColorPicker } from './ColorPicker';
+export { Segmented, Switch } from './Controls';
 export { ChoiceDialog, ConfirmDialog, Dialog, type ChoiceOption } from './Dialog';
 export { Badge, DangerRow, DangerZone, List, ListItem, Notice, PageHeader, Row, Section, StatusDot, type Tone } from './bits';
 export { ThemeScope } from './ThemeScope';

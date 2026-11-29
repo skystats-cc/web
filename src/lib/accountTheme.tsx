@@ -8,8 +8,12 @@ interface AccountTheme {
   canTheme: boolean;
   theme: UiTheme | null;
   setTheme: (t: UiTheme | null) => void;
+  /** Show or hide the perks of the plan (theme colours) without losing them. On by default. */
+  perks: boolean;
+  setPerks: (on: boolean) => void;
 }
-const Ctx = createContext<AccountTheme>({ canTheme: false, theme: null, setTheme: () => {} });
+const Ctx = createContext<AccountTheme>({ canTheme: false, theme: null, setTheme: () => {}, perks: true, setPerks: () => {} });
+const PERKS_KEY = 'ss:perks';
 
 // Stored on this device for now. When the server stores themes, load and save them here instead;
 // nothing else changes, because every component already reads the theme's CSS variables.
@@ -27,6 +31,13 @@ export function AccountThemeProvider({ children }: { children: ReactNode }) {
   const { account } = useSession();
   const [canTheme, setCanTheme] = useState(false);
   const [theme, setThemeState] = useState<UiTheme | null>(readStored);
+  const [perks, setPerksState] = useState(() => {
+    try {
+      return window.localStorage.getItem(PERKS_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     if (!account) return setCanTheme(false);
@@ -36,7 +47,7 @@ export function AccountThemeProvider({ children }: { children: ReactNode }) {
       .catch(() => setCanTheme(false));
   }, [account?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const active = canTheme ? theme : null;
+  const active = canTheme && perks ? theme : null;
   useEffect(() => {
     const root = document.documentElement;
     const vars = themeVars(active) as Record<string, string>;
@@ -57,7 +68,17 @@ export function AccountThemeProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  return <Ctx.Provider value={{ canTheme, theme, setTheme }}>{children}</Ctx.Provider>;
+  const setPerks = (on: boolean) => {
+    setPerksState(on);
+    try {
+      if (on) window.localStorage.removeItem(PERKS_KEY);
+      else window.localStorage.setItem(PERKS_KEY, 'off');
+    } catch {
+      /* this visit only */
+    }
+  };
+
+  return <Ctx.Provider value={{ canTheme, theme, setTheme, perks, setPerks }}>{children}</Ctx.Provider>;
 }
 
 export const useAccountTheme = () => useContext(Ctx);

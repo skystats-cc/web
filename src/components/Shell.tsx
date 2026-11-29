@@ -7,6 +7,7 @@ import { Link, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { useIsStaff } from '../lib/staff';
 import { Button } from '../ui';
+import { ProfileMenu } from './ProfileMenu';
 import { skyblockComponent, toneFor, type Tone } from '../lib/status';
 
 // ---------------------------------------------------------------- icons (stroke, 15px, decorative)
@@ -108,13 +109,7 @@ export function Shell({ status, children }: { status: { data: HypixelStatus | nu
         <div className="side-spacer" />
         <div className="side-account">
           {loading ? null : account ? (
-            <Link href="/settings" className="side-user" title="Account settings">
-              <img src={avatarUrl(account.uuid, 26)} alt="" width={26} height={26} />
-              <span className="side-user-text">
-                <strong>{account.username}</strong>
-                <span>Signed in</span>
-              </span>
-            </Link>
+            <ProfileMenu />
           ) : pending ? (
             <Link href="/link" className="side-user" title="Finish setting up: pair your Minecraft account">
               <span className="initial-mark small" aria-hidden>

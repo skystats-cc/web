@@ -51,9 +51,12 @@ export function themeVars(theme: UiTheme | null): CSSProperties {
 
 /** Starting points for the theme picker (paid) */
 export const THEME_PRESETS: { name: string; theme: UiTheme }[] = [
-  { name: 'SkyStats', theme: { accent: '#00c805' } },
-  { name: 'Sunset', theme: { accent: '#ff7a59', accent2: '#ff3d77' } },
+  { name: 'Emerald', theme: { accent: '#00c805' } },
   { name: 'Ocean', theme: { accent: '#2bb3ff', accent2: '#5b5bff' } },
-  { name: 'Aurora', theme: { accent: '#3ddc97', accent2: '#7c83ff', angle: 120 } },
+  { name: 'Sunset', theme: { accent: '#ff7a59', accent2: '#ff3d77' } },
+  { name: 'Violet', theme: { accent: '#8b5cf6', accent2: '#d946ef' } },
+  { name: 'Rose', theme: { accent: '#fb7185', accent2: '#f43f5e' } },
   { name: 'Gold', theme: { accent: '#ffc53d', accent2: '#ff8a00' } },
+  { name: 'Mono', theme: { accent: '#e5e7eb', accent2: '#9ca3af' } },
+  { name: 'Aurora', theme: { accent: '#3ddc97', accent2: '#7c83ff', angle: 120 } },
 ];

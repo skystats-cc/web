@@ -3,6 +3,7 @@ import { api } from '../../lib/api';
 import { sparkPath } from '../../lib/latency';
 import { duration, gb, level, mb, pct, type Level } from '../../lib/staff';
 import { Badge, Card, Notice } from '../../ui';
+import { DailyBars, Donut, HBars, MultiLine, num, type Part } from './charts';
 
 // /v1/staff/server is internal (staff only), so it's fetched directly rather than through the published client
 interface HostSample { t: number; cpu: number; memUsed: number; load1: number }
@@ -23,6 +24,11 @@ export interface ServerStats {
   };
   database: { sizeBytes: string | number; connections: number; maxConnections: number; uptimeSeconds: number; biggest: { table: string; bytes: string | number }[] };
   queues: { name: string; waiting: number; active: number; failedLastHour: number }[];
+}
+interface Trends {
+  days: { day: string; signups: number; activePlayers: number; sessions: number; staffActions: number }[];
+  modVersions: { version: string; players: number }[];
+  funnel: { trackingOn?: number; total?: number; discordLinked?: number; everUsedMod?: number };
 }
 interface Overview {
   counts: { accounts?: number; newThisWeek?: number; modActiveWeek?: number; discordLinked?: number; pendingSignups?: number; banned?: number };
@@ -68,6 +74,7 @@ function Spark({ title, values, format }: { title: string; values: number[]; for
 export function Dashboard() {
   const [s, setS] = useState<ServerStats | null>(null);
   const [o, setO] = useState<Overview | null>(null);
+  const [trends, setTrends] = useState<Trends | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [updated, setUpdated] = useState<number | null>(null);
 
@@ -87,11 +94,22 @@ export function Dashboard() {
         if (alive) setErr((e as Error).message || 'Couldn’t load the dashboard');
       }
     };
+    const loadTrends = async () => {
+      try {
+        const res = await fetch(`${base}/v1/staff/trends`, { credentials: 'include' });
+        if (res.ok && alive) setTrends((await res.json()) as Trends);
+      } catch {
+        /* the graphs just stay empty */
+      }
+    };
     void load();
+    void loadTrends();
     const t = setInterval(() => document.visibilityState === 'visible' && void load(), REFRESH_MS);
+    const t2 = setInterval(() => document.visibilityState === 'visible' && void loadTrends(), 5 * REFRESH_MS);
     return () => {
       alive = false;
       clearInterval(t);
+      clearInterval(t2);
     };
   }, []);
 
@@ -104,6 +122,17 @@ export function Dashboard() {
   const bat = h.battery;
   const c = o?.counts ?? {};
   const paid = (o?.plans ?? []).reduce<Record<string, number>>((m, p) => ((m[p.tier] = (m[p.tier] ?? 0) + p.n), m), {});
+  const planN = (tier: string, given: boolean) => (o?.plans ?? []).filter((p) => p.tier === tier && (p.status === 'comp') === given).reduce((n, p) => n + p.n, 0);
+  const totalPlayers = c.accounts ?? 0;
+  const planParts: Part[] = [
+    { label: 'Free', value: Math.max(0, totalPlayers - (paid.pro ?? 0) - (paid.max ?? 0)), cls: 'adm-c0' },
+    { label: 'Pro (paid)', value: planN('pro', false), cls: 'adm-c1' },
+    { label: 'Pro (given)', value: planN('pro', true), cls: 'adm-c2' },
+    { label: 'Max (paid)', value: planN('max', false), cls: 'adm-c3' },
+    { label: 'Max (given)', value: planN('max', true), cls: 'adm-c4' },
+  ].filter((p) => p.value > 0);
+  const f = trends?.funnel ?? {};
+  const pctOf = (n = 0) => (f.total ? `${Math.round((100 * n) / f.total)}%` : '');
 
   return (
     <div className="adm-dash">
@@ -119,6 +148,49 @@ export function Dashboard() {
         <Stat label="Mod active (7 days)" value={(c.modActiveWeek ?? 0).toLocaleString('en-GB')} sub={`${c.discordLinked ?? 0} with Discord linked`} />
         <Stat label="Pro" value={String(paid.pro ?? 0)} sub="paid and given" />
         <Stat label="Max" value={String(paid.max ?? 0)} sub={`${c.banned ?? 0} suspended · ${c.pendingSignups ?? 0} unfinished sign-ups`} />
+      </div>
+
+      <h2 className="section-title">Players</h2>
+      <div className="adm-grid adm-grid-3">
+        <Card title="New players per day" action={<span className="adm-stat-sub">30 days</span>}>
+          {trends ? <DailyBars points={trends.days.map((d) => ({ day: d.day, v: d.signups }))} label="New players per day" /> : <p className="muted">Loading…</p>}
+        </Card>
+        <Card title="Players using the mod" action={<span className="adm-stat-sub">per day</span>}>
+          {trends ? (
+            <MultiLine
+              label="Players using the mod"
+              days={trends.days.map((d) => d.day)}
+              series={[
+                { name: 'Players', values: trends.days.map((d) => d.activePlayers), cls: 'adm-c1' },
+                { name: 'Play sessions', values: trends.days.map((d) => d.sessions), cls: 'adm-c2' },
+              ]}
+            />
+          ) : (
+            <p className="muted">Loading…</p>
+          )}
+        </Card>
+        <Card title="Plans">
+          <Donut parts={planParts.length ? planParts : [{ label: 'Free', value: totalPlayers, cls: 'adm-c0' }]} label="players" centre={num(totalPlayers)} />
+        </Card>
+      </div>
+      <div className="adm-grid adm-grid-3">
+        <Card title="Sign-up funnel">
+          <HBars
+            rows={[
+              { label: 'Signed up', value: f.total ?? 0 },
+              { label: 'Linked Discord', value: f.discordLinked ?? 0, note: pctOf(f.discordLinked) },
+              { label: 'Used the mod', value: f.everUsedMod ?? 0, note: pctOf(f.everUsedMod) },
+              { label: 'Tracking on', value: f.trackingOn ?? 0, note: pctOf(f.trackingOn) },
+            ]}
+            max={f.total || undefined}
+          />
+        </Card>
+        <Card title="Mod versions in use">
+          {trends && trends.modVersions.length > 0 ? <HBars rows={trends.modVersions.map((m) => ({ label: m.version, value: m.players }))} /> : <p className="muted">No mod versions reported yet.</p>}
+        </Card>
+        <Card title="Staff actions" action={<span className="adm-stat-sub">30 days</span>}>
+          {trends ? <DailyBars points={trends.days.map((d) => ({ day: d.day, v: d.staffActions }))} label="Staff actions per day" /> : <p className="muted">Loading…</p>}
+        </Card>
       </div>
 
       <h2 className="section-title">Server</h2>
@@ -155,15 +227,11 @@ export function Dashboard() {
             <dt>API memory</dt><dd>{mb(h.api.rss)} (heap {mb(h.api.heapUsed)})</dd>
             <dt>API up</dt><dd>{duration(h.api.uptimeSeconds)} · Node {h.api.node}</dd>
             <dt>Database size</dt><dd>{gb(s.database.sizeBytes)}</dd>
-            <dt>Connections</dt><dd>{s.database.connections} of {s.database.maxConnections}</dd>
+            <dt>Connections</dt><dd>{s.database.connections} of {s.database.maxConnections} ({pct(s.database.connections, s.database.maxConnections)}%)</dd>
             <dt>Database up</dt><dd>{duration(s.database.uptimeSeconds)}</dd>
           </dl>
           <h3 className="adm-sub">Biggest tables</h3>
-          <dl className="adm-dl">
-            {s.database.biggest.map((b) => (
-              <div key={b.table} className="adm-dl-row"><dt>{b.table}</dt><dd>{mb(b.bytes)}</dd></div>
-            ))}
-          </dl>
+          <HBars rows={s.database.biggest.map((b) => ({ label: b.table, value: Number(b.bytes) }))} format={(n) => mb(n)} />
         </Card>
         <Card title="Queues">
           <div className="table-wrap">
