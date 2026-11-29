@@ -100,10 +100,6 @@ export function PairedPage() {
               few minutes in SkyBlock.
             </span>
           </li>
-          <li>
-            <span><strong>See your dashboard</strong> for profiles, coins and sessions.</span>
-            <Link href="/me" className="button tiny right">Open</Link>
-          </li>
           {both && (
             <li>
               <span><strong>Use the bot:</strong> <code>/me</code>, <code>/bz</code> and <code>/alerts</code> in Discord now know who you are.</span>

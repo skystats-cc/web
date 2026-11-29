@@ -100,8 +100,8 @@ export function LinkPage() {
           <h2>You're signed in as {a.username}</h2>
           <p className="muted">This browser is already linked to your Minecraft account.</p>
           <div className="row center">
-            <Link href="/me" className="button">
-              See your profiles
+            <Link href="/" className="button">
+              Go home
             </Link>
             <button
               className="ghost"
@@ -169,7 +169,7 @@ export function LinkPage() {
           <div className="center linked">
             <img className="avatar-lg" src={avatarUrl(state.account.uuid, 64)} alt="" width={64} height={64} />
             <h2>Linked as {state.account.username}</h2>
-            <p className="muted">Taking you to your profiles…</p>
+            <p className="muted">Finishing up…</p>
           </div>
         )}
 

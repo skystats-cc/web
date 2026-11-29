@@ -29,8 +29,8 @@ export function Terms() {
       <ul>
         <li>Pro is £4.99 a month and Max is £12.99 a month, including VAT. The price shown at checkout is the total you pay.</li>
         <li>Plans start as soon as you pay and renew every month until you cancel. We&rsquo;ll tell you before any price change takes effect, and you can cancel before it does.</li>
-        <li>You can cancel at any time on the <Link href="/billing">billing page</Link>. You keep paid features until the end of the month you&rsquo;ve paid for.</li>
-        <li><strong>14-day right to cancel:</strong> you can cancel within 14 days of buying and get a full refund. Cancel on the billing page or email {LEGAL.contactEmail}.</li>
+        <li>You can cancel at any time from <Link href="/settings">Settings</Link> (Manage billing). You keep paid features until the end of the month you&rsquo;ve paid for.</li>
+        <li><strong>14-day right to cancel:</strong> you can cancel within 14 days of buying and get a full refund. Cancel from Settings or email {LEGAL.contactEmail}.</li>
         <li>If a payment fails, paid features stay on for 7 days. After that your account moves to Free.</li>
         <li>When you move to a lower plan, history older than that plan keeps is hidden for 30 days and then deleted.</li>
       </ul>

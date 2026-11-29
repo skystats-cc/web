@@ -1,6 +1,6 @@
 # skystats web
 
-The skystats.cc website: Hypixel status, **Link Minecraft** (pairing with the mod), and **My profiles** (your SkyBlock profiles with co-op members). This is where the dashboard and bazaar pages will live.
+The skystats.cc website, stripped back to a clean base: the home page (Hypixel status), sign-in (**Link Minecraft** pairing with the mod, or **Continue with Discord**), account settings (privacy, billing portal, data export, delete, sign out) and the legal pages. Feature pages (bazaar, methods, profiles, developers and so on) are being rebuilt; the old versions are in git history before this change.
 
 **Stack:** Vite · React 19 · TypeScript · `@skystats/api-client` (typed client from `api-spec`) · Caddy (production)
 
@@ -29,9 +29,9 @@ The app always calls the API **same-origin** (`/v1/...`). In dev Vite proxies it
 
 ```
 src/
-  App.tsx              layout + routes (/, /link, /me)
-  pages/               HomePage, LinkPage (pairing code + copy command), ProfilesPage (profiles + co-op)
-  components/          Header, StatusBar (site-wide "is SkyBlock down?"), StatusCard, PingCard
+  App.tsx              layout + routes (/, /link, /paired, /settings, /privacy, /terms; anything else shows home)
+  pages/               HomePage, LinkPage (pairing code + Discord), PairedPage, SettingsPage, legal/
+  components/          Shell (sidebar + top bar), Footer, AnnouncementBar, StatusCard, PingCard, Skeleton
   lib/api.ts           the API client (cookie session, same-origin)
   lib/session.tsx      who's signed in (asks /v1/me; the cookie itself is HttpOnly)
   lib/router.tsx       tiny client-side router
