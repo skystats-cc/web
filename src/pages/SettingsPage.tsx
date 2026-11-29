@@ -4,13 +4,14 @@ import { api } from '../lib/api';
 import { Link, navigate } from '../lib/router';
 import { AppearancePicker } from '../components/AppearancePicker';
 import { ThemePicker } from '../components/ThemePicker';
-import { usePrefs, type NumberStyle } from '../lib/prefs';
+import { usePrefs, type Motion, type NumberStyle } from '../lib/prefs';
 import { useSession } from '../lib/session';
 import { Button, Card, ChoiceDialog, ConfirmDialog, DangerRow, DangerZone, Notice, PageHeader, Segmented, Switch, type ChoiceOption } from '../ui';
 import { AccountCard } from './settings/AccountCard';
 import { ApiKeysCard } from './settings/ApiKeysCard';
 import { NotificationsCard } from './settings/NotificationsCard';
 import { PlanCard } from './settings/PlanCard';
+import { SessionsCard } from './settings/SessionsCard';
 
 type Group = 'recording' | 'sharing';
 const FIELDS: { key: keyof PrivacySettings; title: string; help: string; group: Group }[] = [
@@ -56,6 +57,8 @@ export function SettingsPage() {
   const [plan, setPlan] = useState<Entitlement | null>(null);
   const [discordLinked, setDiscordLinked] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
+  const [sessionsKey, setSessionsKey] = useState(0);
+  const [active, setActive] = useState('account');
   const prefs = usePrefs();
 
   useEffect(() => {
@@ -64,6 +67,24 @@ export function SettingsPage() {
     api.billing.entitlement().then(setPlan).catch(() => setPlan(null));
     api.discord.status().then((d) => setDiscordLinked(d.linked)).catch(() => setDiscordLinked(false));
   }, [account?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Highlight the section being read so the side list follows the page
+  useEffect(() => {
+    if (!account) return;
+    const els = SECTIONS.map(([id]) => document.getElementById(id)).filter((e): e is HTMLElement => Boolean(e));
+    if (!('IntersectionObserver' in window) || els.length === 0) return;
+    const seen = new Map<string, number>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0);
+        const top = els.find((el) => (seen.get(el.id) ?? 0) > 0);
+        if (top) setActive(top.id);
+      },
+      { rootMargin: '-72px 0px -55% 0px', threshold: [0, 0.1, 1] },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [account, s]);
 
   if (loading) return <main className="wrap settings-page" />;
   if (!account) {
@@ -112,7 +133,7 @@ export function SettingsPage() {
       <div className="set-layout">
         <nav className="set-nav" aria-label="Settings sections">
           {SECTIONS.map(([id, label]) => (
-            <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{label}</a>
+            <a key={id} href={`#${id}`} className={active === id ? 'on' : undefined} aria-current={active === id ? 'true' : undefined} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{label}</a>
           ))}
         </nav>
 
@@ -120,13 +141,7 @@ export function SettingsPage() {
           <section id="account" className="set-section" aria-label="Account">
             <div className="set-grid">
               <AccountCard onDisconnect={() => setPending('discord')} />
-              <Card title="Sessions">
-                <p className="muted small">Signed in on this browser as {account.username}.</p>
-                <div className="set-actions">
-                  <Button variant="secondary" onClick={() => void logout().then(() => navigate('/'))}>Sign out</Button>
-                  <Button variant="secondary" onClick={() => setPending('sessions')}>Sign out everywhere else</Button>
-                </div>
-              </Card>
+              <SessionsCard refreshKey={sessionsKey} onSignOut={() => void logout().then(() => navigate('/'))} onSignOutOthers={() => setPending('sessions')} />
             </div>
           </section>
 
@@ -150,6 +165,7 @@ export function SettingsPage() {
                     options={[{ key: 'compact', label: 'Compact (1.2M)' }, { key: 'full', label: 'Full (1,200,000)' }]}
                     onChange={(n: NumberStyle) => prefs.set({ numbers: n })}
                   />
+                  <Switch checked={prefs.motion === 'full'} onChange={(v) => prefs.set({ motion: (v ? 'full' : 'reduced') as Motion })} label="Animations" hint="Scroll effects, fades and moving charts. Off, everything appears at once." />
                   <Switch checked={prefs.palette === 'colourblind'} onChange={(v) => prefs.set({ palette: v ? 'colourblind' : 'default' })} label="Colour-blind friendly colours" hint="Blue and orange instead of green and red." />
                 </Card>
                 <ThemePicker />
@@ -206,6 +222,7 @@ export function SettingsPage() {
         onConfirm={async () => {
           const r = await api.me.revokeOtherSessions();
           setDone(`Signed out of ${r.revoked} other ${r.revoked === 1 ? 'session' : 'sessions'}.`);
+          setSessionsKey((k) => k + 1);
         }}
       >
         <p>Every other browser signed in as {account.username} will need to sign in again.</p>

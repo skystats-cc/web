@@ -62,12 +62,19 @@ test('download page has a version picker with install steps', async ({ page }) =
 
 test('status page shows SkyStats components, a way back and a Hypixel link', async ({ page }) => {
   await page.goto('/status');
-  await expect(page.getByRole('status')).toHaveText('All systems operational');
+  await expect(page.getByRole('status')).toContainText('All systems operational');
   await expect(page.getByRole('region', { name: 'SkyStats' }).getByText('Database')).toBeVisible();
   const rt = page.getByRole('region', { name: 'Public API response time' });
   await expect(rt).toContainText('42 ms');
   await rt.getByRole('radio', { name: '7 days' }).click();
   await expect(rt.getByRole('radio', { name: '7 days' })).toHaveAttribute('aria-checked', 'true');
+  // The graph only runs straight across and straight up or down
+  const d = await rt.locator('path.sp-spark-line').getAttribute('d');
+  expect(d).toMatch(/^[MHV0-9., -]+$/);
+  expect(d).not.toMatch(/L/);
+  // Hovering shows the time and the ping
+  await rt.locator('svg.sp-spark').hover();
+  await expect(rt.getByRole('status')).toContainText('ms');
   await expect(rt).not.toContainText('measured from your browser');
   await expect(page.getByRole('link', { name: /Back to SkyStats/ })).toHaveAttribute('href', '/');
   await expect(page.getByRole('link', { name: /Hypixel status/ })).toHaveAttribute('href', 'https://status.hypixel.net');
@@ -91,7 +98,7 @@ test('a paid account can theme the site', async ({ page }) => {
 test('removed pages fall back to the home page', async ({ page }) => {
   for (const path of ['/bazaar', '/developers', '/me']) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('SkyBlock money tracking, done properly.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know where your coins go.');
   }
 });
 
@@ -184,7 +191,7 @@ test('staff can open the admin area and give a player Max', async ({ page }) => 
       queues: [],
     })),
   );
-  await page.route('**/v1/staff/trends', (r) =>
+  await page.route('**/v1/staff/trends**', (r) =>
     r.fulfill(json({ days: [{ day: '2026-11-28', signups: 4, activePlayers: 10, sessions: 12, staffActions: 1 }, { day: '2026-11-29', signups: 9, activePlayers: 14, sessions: 20, staffActions: 0 }], modVersions: [{ version: '0.9.2', players: 311 }], funnel: { total: 1284, discordLinked: 977, everUsedMod: 407, trackingOn: 1190 } })),
   );
   await page.route('**/v1/staff/users?**', (r) =>
@@ -249,4 +256,62 @@ test('profile menu gives quick options: perks, links, sign out', async ({ page }
   await expect(menu).toHaveCount(0); // closes on navigation
   await page.getByRole('radio', { name: 'OLED' }).click(); // appearance lives in Settings
   await expect(html).toHaveAttribute('data-theme', 'oled');
+});
+
+
+test('home page explains the product and animations can be turned off', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'What SkyStats does' })).toBeVisible();
+  await expect(page.getByText('Coming soon')).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem('ss:motion', 'reduced'));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.motion)).toBe('reduced');
+  // With animations off, content below the fold is already there
+  await expect(page.locator('.reveal').first()).toHaveCSS('opacity', '1');
+});
+
+test('settings shows where you are signed in, with a Discord profile and removable accounts', async ({ page }) => {
+  const account = { uuid: '00000000000040008000000000000def', username: 'IronmanAndyy', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  let removed: string | null = null;
+  await page.route('**/v1/me', (r) => r.fulfill(json(account)));
+  await page.route('**/v1/me/privacy', (r) => r.fulfill(json({})));
+  await page.route('**/v1/me/discord', (r) => r.fulfill(json({ enabled: true, linked: true, discordUsername: 'tbiren', discordName: 'Display Name', avatarUrl: null, linkedAt: new Date().toISOString() })));
+  await page.route('**/v1/me/accounts', (r) => r.fulfill(json({ accounts: [{ uuid: account.uuid, username: 'IronmanAndyy', current: true }, { uuid: 'a'.repeat(32), username: 'AltAccount', current: false }] })));
+  await page.route(/\/v1\/me\/accounts\/[0-9a-f]{32}$/, async (r) => {
+    removed = r.request().url().split('/').pop()!;
+    await r.fulfill({ status: 204 });
+  });
+  await page.route('**/v1/me/sessions', (r) =>
+    r.fulfill(json({ sessions: [
+      { id: '1', kind: 'web', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36', createdAt: new Date().toISOString(), lastUsedAt: new Date().toISOString(), expiresAt: new Date().toISOString(), current: true },
+      { id: '2', kind: 'mod', userAgent: 'SkyStats/0.1.0 (Linux)', createdAt: new Date().toISOString(), lastUsedAt: null, expiresAt: new Date().toISOString(), current: false },
+    ] })),
+  );
+  await page.goto('/settings');
+  const sessions = page.getByRole('heading', { name: "Where you're signed in" }).locator('xpath=ancestor::section[1]');
+  await expect(sessions.getByText('Chrome')).toBeVisible();
+  await expect(sessions.getByText('on Windows')).toBeVisible();
+  await expect(sessions.getByText('Minecraft mod')).toBeVisible();
+  // Discord display name and @name, not the Minecraft name
+  await expect(page.locator('.set-name')).toHaveText('Display Name');
+  await expect(page.locator('.set-identity').getByText('@tbiren')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(() => removed).toBe('a'.repeat(32));
+});
+
+test('the settings list follows you down the page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop only');
+  const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
+  await page.route('**/v1/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(account) }));
+  await page.route('**/v1/me/privacy', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.setViewportSize({ width: 1400, height: 700 });
+  await page.goto('/settings');
+  await expect(page.locator('.set-nav a.on')).toHaveText('Account');
+  await page.getByRole('link', { name: 'Danger zone' }).click();
+  await expect(page.locator('.set-nav a.on')).toHaveText('Danger zone', { timeout: 5000 });
+  const top = await page.locator('.set-nav').evaluate((e) => e.getBoundingClientRect().top);
+  expect(top).toBeGreaterThan(0);
+  expect(top).toBeLessThan(200); // still on screen after scrolling
 });

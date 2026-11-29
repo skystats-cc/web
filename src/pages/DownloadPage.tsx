@@ -95,7 +95,7 @@ export function DownloadPage() {
                   <Button size="lg" href={jar.url} download>Download</Button>
                 </div>
                 <p className="muted small">
-                  <a href={release.url} target="_blank" rel="noreferrer">Release notes</a>
+                  {release.url && <a href={release.url} target="_blank" rel="noreferrer">Release notes</a>}
                 </p>
               </div>
             )}
