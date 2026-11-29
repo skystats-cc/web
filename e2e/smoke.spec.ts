@@ -40,13 +40,15 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([release]) }));
 });
 
-test('home page shows the changelog and SkyBlock updates', async ({ page }) => {
+test('home page explains the product and leads to sign-in and the mod', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Changelog' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'SkyBlock 0.23.1' })).toBeVisible();
-  // The top bar has quick links, not a SkyBlock status
-  await expect(page.getByText('SkyBlock is up')).toHaveCount(0);
-  await expect(page.locator('nav.topbar-links a')).toHaveCount(3); // hidden on phones, where the drawer has them
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know exactly where your coins come from.');
+  await expect(page.getByRole('region', { name: 'What you get' })).toBeVisible();
+  await expect(page.locator('main').getByRole('link', { name: 'Sign in with Discord' })).toHaveAttribute('href', /discord/);
+  await expect(page.getByRole('link', { name: 'Download the mod' })).toHaveAttribute('href', '/download');
+  // The example chart is steps only: straight across and straight up or down
+  const d = await page.locator('.landing svg path').first().getAttribute('d');
+  expect(d ?? '').not.toMatch(/[CQSAL]/);
 });
 
 test('download page has a version picker with install steps', async ({ page }) => {
@@ -89,7 +91,7 @@ test('a paid account can theme the site', async ({ page }) => {
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tier: 'max', status: 'comp', currentPeriodEnd: null, cancelAtPeriodEnd: false, graceUntil: null, retentionDays: null, features: [] }) }),
   );
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Ocean' }).click();
+  await page.getByRole('radio', { name: 'Ocean' }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#2bb3ff');
   await page.reload();
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#2bb3ff');
@@ -98,14 +100,15 @@ test('a paid account can theme the site', async ({ page }) => {
 test('removed pages fall back to the home page', async ({ page }) => {
   for (const path of ['/bazaar', '/developers', '/me']) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know where your coins go.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know exactly where your coins come from.');
   }
 });
 
 test('signed-out sidebar offers Discord sign-in', async ({ page, isMobile }) => {
   test.skip(isMobile, 'desktop only');
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Continue with Discord' }).first()).toHaveAttribute('href', /discord/);
+  await expect(page.locator('.topbar').getByRole('link', { name: 'Sign in with Discord' })).toHaveAttribute('href', /discord/);
+  await expect(page.locator('.sidebar').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', /discord/);
 });
 
 test('mobile menu opens', async ({ page, isMobile }) => {
@@ -131,7 +134,7 @@ test('top bar and sidebar items never wrap onto two lines', async ({ page }) => 
   }
 });
 
-test('Discord sign-up: pair Minecraft, then the paired screen', async ({ page }) => {
+test('Discord sign-up: pair Minecraft, then the linked screen', async ({ page }) => {
   const account = { uuid: '0123456789abcdef0123456789abcdef', username: 'Tester', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
   let linked = false;
   await page.route('**/v1/**', async (route) => {
@@ -149,12 +152,13 @@ test('Discord sign-up: pair Minecraft, then the paired screen', async ({ page })
     return json({ flags: {} });
   });
   await page.goto('/link?discord=signed_up');
-  await expect(page.getByText('Signed up with Discord as newplayer')).toBeVisible();
-  await expect(page).toHaveURL(/\/paired\?via=minecraft&discord=1/, { timeout: 8000 });
-  await expect(page.getByRole('heading', { name: 'All paired' })).toBeVisible();
+  await expect(page.getByText('Signed in with Discord as newplayer.')).toBeVisible();
+  await expect(page.getByText('/skystats link BNFC-M6BJ')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Linked as Tester' })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
 });
 
-test('danger zone deletes chosen data through a pop-up', async ({ page }) => {
+test('danger zone: type to confirm, then pick what to delete', async ({ page }) => {
   const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
   let sent: unknown = null;
   await page.route('**/v1/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(account) }));
@@ -165,7 +169,11 @@ test('danger zone deletes chosen data through a pop-up', async ({ page }) => {
   });
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Danger zone' })).toBeVisible();
-  await page.getByRole('button', { name: 'Delete data' }).click();
+  await page.getByRole('button', { name: 'Choose data' }).click();
+  const unlock = page.getByRole('button', { name: 'I understand, choose data' });
+  await expect(unlock).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Type DELETE to confirm' }).fill('DELETE');
+  await unlock.click();
   const dialog = page.getByRole('dialog', { name: 'Delete data' });
   const confirm = dialog.getByRole('button', { name: 'Delete forever' });
   await expect(confirm).toBeDisabled();
@@ -202,12 +210,12 @@ test('staff can open the admin area and give a player Max', async ({ page }) => 
     await r.fulfill(json({ tier: 'max', status: 'comp', currentPeriodEnd: null, cancelAtPeriodEnd: true, graceUntil: null, retentionDays: null, features: [] }));
   });
   await page.goto('/staff');
-  await expect(page.locator('a.side-link[href="/staff"]')).toHaveCount(1);
+  await expect(page.getByText('STAFF ONLY')).toBeVisible();
   await expect(page.getByText('1,284').first()).toBeVisible();
   await expect(page.getByText('laptop · up')).toBeVisible();
   await expect(page.getByRole('img', { name: /New players per day: 13 in total/ })).toBeVisible();
   await expect(page.getByText('0.9.2')).toBeVisible();
-  await page.getByRole('tab', { name: 'Players and plans' }).click();
+  await page.getByRole('tab', { name: 'Players' }).click();
   await page.getByRole('searchbox').fill('Notch');
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('button', { name: 'Change plan' }).click();
@@ -219,7 +227,7 @@ test('staff can open the admin area and give a player Max', async ({ page }) => 
   expect(sent).toEqual({ tier: 'max', days: 90 });
 });
 
-test('profile menu gives quick options: perks, links, sign out', async ({ page }) => {
+test('profile menu: plan, upgrade to Max, links, staff only for staff', async ({ page }) => {
   const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/v1/me', (r) => r.fulfill(json(account)));
@@ -242,11 +250,10 @@ test('profile menu gives quick options: perks, links, sign out', async ({ page }
   await expect(menu.getByRole('link', { name: 'Admin' })).toHaveCount(0); // not staff
 
   await expect(menu.getByRole('radiogroup', { name: 'Appearance' })).toHaveCount(0);
-
-  await menu.getByRole('switch', { name: /Show my perks/ }).click();
-  await expect.poll(() => html.evaluate((e) => e.style.getPropertyValue('--accent'))).toBe('');
-  await menu.getByRole('switch', { name: /Show my perks/ }).click();
-  await expect.poll(() => html.evaluate((e) => e.style.getPropertyValue('--accent'))).toBe('#ff7a59');
+  // Pro sees a way up to Max and a way to manage the plan; the perks switch is gone, the theme just applies
+  await expect(menu.getByRole('link', { name: 'Upgrade to Max' })).toHaveAttribute('href', '/upgrade');
+  await expect(menu.getByRole('link', { name: 'Manage plan' })).toBeVisible();
+  await expect(menu.getByRole('switch')).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
@@ -259,15 +266,14 @@ test('profile menu gives quick options: perks, links, sign out', async ({ page }
 });
 
 
-test('home page explains the product and animations can be turned off', async ({ page }) => {
+test('animations can be turned off', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'What SkyStats does' })).toBeVisible();
   await expect(page.getByText('Coming soon')).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem('ss:motion', 'reduced'));
   await page.reload();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.motion)).toBe('reduced');
-  // With animations off, content below the fold is already there
-  await expect(page.locator('.reveal').first()).toHaveCSS('opacity', '1');
+  // Off means nothing moves: no transforms on press or entry animations
+  await expect(page.locator('.ld-hero')).toHaveCSS('animation-name', 'none');
 });
 
 test('settings shows where you are signed in, with a Discord profile and removable accounts', async ({ page }) => {
@@ -289,13 +295,15 @@ test('settings shows where you are signed in, with a Discord profile and removab
     ] })),
   );
   await page.goto('/settings');
-  const sessions = page.getByRole('heading', { name: "Where you're signed in" }).locator('xpath=ancestor::section[1]');
+  const sessions = page.locator('.set-sessions');
   await expect(sessions.getByText('Chrome')).toBeVisible();
   await expect(sessions.getByText('on Windows')).toBeVisible();
   await expect(sessions.getByText('Minecraft mod')).toBeVisible();
   // Discord display name and @name, not the Minecraft name
   await expect(page.locator('.set-name')).toHaveText('Display Name');
   await expect(page.locator('.set-identity').getByText('@tbiren')).toBeVisible();
+  // Settings is one column on phones, so nothing is squeezed or pushed off screen
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await expect.poll(() => removed).toBe('a'.repeat(32));
@@ -308,10 +316,12 @@ test('the settings list follows you down the page', async ({ page, isMobile }) =
   await page.route('**/v1/me/privacy', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await page.setViewportSize({ width: 1400, height: 700 });
   await page.goto('/settings');
-  await expect(page.locator('.set-nav a.on')).toHaveText('Account');
-  await page.getByRole('link', { name: 'Danger zone' }).click();
-  await expect(page.locator('.set-nav a.on')).toHaveText('Danger zone', { timeout: 5000 });
-  const top = await page.locator('.set-nav').evaluate((e) => e.getBoundingClientRect().top);
+  const nav = page.getByRole('navigation', { name: 'Settings sections' });
+  await expect(nav.locator('[aria-current="location"]')).toHaveText('Account');
+  await nav.getByRole('link', { name: 'Danger zone' }).click();
+  // A click sets the item straight away (and holds it until you scroll yourself)
+  await expect(nav.locator('[aria-current="location"]')).toHaveText('Danger zone', { timeout: 5000 });
+  const top = await nav.evaluate((e) => e.getBoundingClientRect().top);
   expect(top).toBeGreaterThan(0);
   expect(top).toBeLessThan(200); // still on screen after scrolling
 });
