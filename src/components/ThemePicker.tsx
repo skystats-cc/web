@@ -1,5 +1,5 @@
 import { useAccountTheme } from '../lib/accountTheme';
-import { Badge, Button, Card, Row, THEME_PRESETS, ThemeScope, type UiTheme } from '../ui';
+import { Badge, Button, Card, ColorPicker, Row, THEME_PRESETS, ThemeScope, type UiTheme } from '../ui';
 
 const same = (a: UiTheme | null, b: UiTheme) => !!a && a.accent === b.accent && (a.accent2 ?? '') === (b.accent2 ?? '') && (a.angle ?? 135) === (b.angle ?? 135);
 
@@ -7,6 +7,7 @@ const same = (a: UiTheme | null, b: UiTheme) => !!a && a.accent === b.accent && 
 export function ThemePicker() {
   const { canTheme, theme, setTheme } = useAccountTheme();
   if (!canTheme) return null;
+  const accent = theme?.accent ?? '#00c805';
   return (
     <Card title="Theme" action={<Badge tone="accent">Pro &amp; Max</Badge>}>
       <p className="muted small">Your colours across SkyStats. Saved on this device for now.</p>
@@ -20,14 +21,14 @@ export function ThemePicker() {
           </ThemeScope>
         ))}
       </div>
-      <label className="small theme-custom">
-        Custom colours
+      <div className="theme-custom">
+        <span className="small muted">Custom gradient</span>
         <Row>
-          <input type="color" aria-label="First colour" value={theme?.accent ?? '#00c805'} onChange={(e) => setTheme({ ...(theme ?? {}), accent: e.target.value })} />
-          <input type="color" aria-label="Second colour" value={theme?.accent2 ?? theme?.accent ?? '#00c805'} onChange={(e) => setTheme({ accent: theme?.accent ?? '#00c805', ...theme, accent2: e.target.value })} />
-          <Button variant="secondary" size="sm" onClick={() => setTheme(null)}>Reset</Button>
+          <ColorPicker label="First colour" value={accent} onChange={(hex) => setTheme({ ...theme, accent: hex })} />
+          <ColorPicker label="Second colour" value={theme?.accent2 ?? accent} onChange={(hex) => setTheme({ ...theme, accent, accent2: hex })} />
+          <Button variant="secondary" onClick={() => setTheme(null)}>Reset</Button>
         </Row>
-      </label>
+      </div>
     </Card>
   );
 }

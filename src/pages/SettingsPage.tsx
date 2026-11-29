@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { Link, navigate } from '../lib/router';
 import { ThemePicker } from '../components/ThemePicker';
 import { useSession } from '../lib/session';
-import { Button, Card, Notice, PageHeader } from '../ui';
+import { Button, Card, ChoiceDialog, ConfirmDialog, DangerRow, DangerZone, Notice, PageHeader, type ChoiceOption } from '../ui';
 
 const FIELDS: { key: keyof PrivacySettings; title: string; help: string }[] = [
   { key: 'trackingEnabled', title: 'Record my money history', help: 'The SkyStats mod sends your purse and bank while you play. Turn this off to stop recording.' },
@@ -17,19 +17,42 @@ const FIELDS: { key: keyof PrivacySettings; title: string; help: string }[] = [
   { key: 'showTierRole', title: 'Show my plan as a Discord role', help: 'You get a Pro or Max role in the SkyStats Discord server.' },
 ];
 
+type DataScope = 'money' | 'activity' | 'notifications';
+const DATA_OPTIONS: ChoiceOption<DataScope>[] = [
+  { key: 'money', label: 'Money history', description: 'Every purse and bank reading the mod has recorded, and the daily totals.' },
+  { key: 'activity', label: 'Play sessions and activity', description: 'When you played, and the drops and events the mod saw.' },
+  { key: 'notifications', label: 'Notifications', description: 'Alerts and messages SkyStats has sent you.' },
+];
+const SCOPE_NAMES: Record<DataScope, string> = { money: 'money history', activity: 'activity', notifications: 'notifications' };
+
+type Pending = null | 'sessions' | 'discord' | 'data' | 'account';
+
+/** Not in the generated API client yet (server: POST /v1/me/data/delete) */
+async function deleteData(scopes: DataScope[]) {
+  const res = await fetch('/v1/me/data/delete', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ scopes, confirm: 'DELETE' }),
+  });
+  if (!res.ok) throw new Error(res.status === 429 ? 'Too many deletions in the last hour. Try again later.' : "Couldn't delete that data. Try again.");
+  return (await res.json()) as { deleted: Partial<Record<DataScope, number>> };
+}
+
 export function SettingsPage() {
   const { account, loading, setAccount, logout } = useSession();
   const [s, setS] = useState<PrivacySettings | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState('');
-  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const [plan, setPlan] = useState<Entitlement | null>(null);
+  const [discordLinked, setDiscordLinked] = useState(false);
+  const [pending, setPending] = useState<Pending>(null);
 
   useEffect(() => {
     if (!account) return;
     api.me.privacy().then(setS).catch(() => setError("Couldn't load your settings."));
     api.billing.entitlement().then(setPlan).catch(() => setPlan(null));
+    api.discord.status().then((d) => setDiscordLinked(d.linked)).catch(() => setDiscordLinked(false));
   }, [account?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <main className="wrap narrow" />;
@@ -63,17 +86,7 @@ export function SettingsPage() {
     }
   }
 
-  async function deleteAccount() {
-    setDeleting(true);
-    try {
-      await api.me.deleteAccount();
-      setAccount(null);
-      navigate('/');
-    } catch {
-      setError("Couldn't delete your account. Try again, or email us if it keeps failing.");
-      setDeleting(false);
-    }
-  }
+  const close = () => setPending(null);
 
   return (
     <main className="wrap narrow">
@@ -82,6 +95,7 @@ export function SettingsPage() {
         lede={<>Everything that shares your data is off until you turn it on. Read the <Link href="/privacy">privacy notice</Link> to see what we keep and why.</>}
       />
       {error && <Notice tone="bad">{error}</Notice>}
+      {done && <Notice tone="good">{done}</Notice>}
 
       <Card title="Privacy">
         <ul className="settings">
@@ -110,6 +124,13 @@ export function SettingsPage() {
         </Card>
       )}
 
+      <Card title="Your data">
+        <p className="muted small">A JSON file with your account, profiles, money history, sessions, plan and the log of privacy changes. Free on every plan.</p>
+        <Button href="/v1/me/export" download>
+          Download my data
+        </Button>
+      </Card>
+
       <Card title="Sign out">
         <p className="muted small">Signs this browser out of {account.username}.</p>
         <Button variant="secondary" onClick={() => void logout().then(() => navigate('/'))}>
@@ -117,26 +138,95 @@ export function SettingsPage() {
         </Button>
       </Card>
 
-      <Card title="Download your data">
-        <p className="muted small">A JSON file with your account, profiles, money history, sessions, plan and the log of privacy changes. Free on every plan.</p>
-        <Button href="/v1/me/export" download>
-          Download my data
-        </Button>
-      </Card>
+      <DangerZone>
+        <DangerRow
+          title="Sign out everywhere else"
+          description="Ends every other website session. The mod on your computer stays signed in."
+          action={<Button variant="danger-outline" onClick={() => setPending('sessions')}>Sign out others</Button>}
+        />
+        {discordLinked && (
+          <DangerRow
+            title="Disconnect Discord"
+            description="You won't be able to sign in with Discord or use the bot as yourself until you connect it again."
+            action={<Button variant="danger-outline" onClick={() => setPending('discord')}>Disconnect</Button>}
+          />
+        )}
+        <DangerRow
+          title="Delete data"
+          description="Choose what to delete: money history, activity or notifications. Your account stays."
+          action={<Button variant="danger-outline" onClick={() => setPending('data')}>Delete data</Button>}
+        />
+        <DangerRow
+          title="Delete this account"
+          description="Removes your account and everything in it straight away, and cancels any paid plan. This can't be undone."
+          action={<Button variant="danger-outline" onClick={() => setPending('account')}>Delete account</Button>}
+        />
+      </DangerZone>
 
-      <Card variant="danger" title="Delete my account">
-        <p className="muted small">
-          This removes your account, money history and co-op data from SkyStats straight away, and cancels any paid plan.
-          It can&rsquo;t be undone. Stripe keeps invoices for as long as tax law requires.
+      <ConfirmDialog
+        open={pending === 'sessions'}
+        onClose={close}
+        title="Sign out everywhere else?"
+        confirmLabel="Sign out others"
+        tone="danger"
+        onConfirm={async () => {
+          const r = await api.me.revokeOtherSessions();
+          setDone(`Signed out of ${r.revoked} other ${r.revoked === 1 ? 'session' : 'sessions'}.`);
+        }}
+      >
+        <p>Every other browser signed in as {account.username} will need to sign in again.</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={pending === 'discord'}
+        onClose={close}
+        title="Disconnect Discord?"
+        confirmLabel="Disconnect"
+        tone="danger"
+        onConfirm={async () => {
+          await api.discord.unlink();
+          setDiscordLinked(false);
+          setDone('Discord disconnected.');
+        }}
+      >
+        <p>You can connect it again any time.</p>
+      </ConfirmDialog>
+
+      <ChoiceDialog
+        open={pending === 'data'}
+        onClose={close}
+        title="Delete data"
+        confirmLabel="Delete forever"
+        tone="danger"
+        typeToConfirm="DELETE"
+        options={DATA_OPTIONS}
+        onConfirm={async (scopes) => {
+          const r = await deleteData(scopes);
+          const parts = scopes.map((k) => `${SCOPE_NAMES[k]} (${r.deleted[k] ?? 0})`);
+          setDone(`Deleted ${parts.join(', ')}.`);
+        }}
+      >
+        <p>Pick what to delete. It&rsquo;s gone straight away and can&rsquo;t be brought back. Download your data first if you want a copy.</p>
+      </ChoiceDialog>
+
+      <ConfirmDialog
+        open={pending === 'account'}
+        onClose={close}
+        title="Delete your account?"
+        confirmLabel="Delete my account"
+        tone="danger"
+        typeToConfirm="DELETE"
+        onConfirm={async () => {
+          await api.me.deleteAccount();
+          setAccount(null);
+          navigate('/');
+        }}
+      >
+        <p>
+          This removes {account.username}&rsquo;s account, money history and co-op data from SkyStats straight away, and cancels any paid
+          plan. Stripe keeps invoices for as long as tax law requires.
         </p>
-        <label className="small">
-          Type <code>DELETE</code> to confirm
-          <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
-        </label>
-        <Button variant="danger" disabled={confirm !== 'DELETE' || deleting} onClick={() => void deleteAccount()}>
-          {deleting ? 'Deleting…' : 'Delete my account'}
-        </Button>
-      </Card>
+      </ConfirmDialog>
     </main>
   );
 }

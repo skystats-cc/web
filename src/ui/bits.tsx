@@ -54,3 +54,24 @@ export function ListItem({ children, trailing }: { children: ReactNode; trailing
     </li>
   );
 }
+
+/** GitHub-style danger zone: a red-bordered box of rows, each with an explanation and a button */
+export function DangerZone({ title = 'Danger zone', children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="ui-danger-zone" aria-labelledby="danger-zone-h">
+      <h2 id="danger-zone-h">{title}</h2>
+      <div className="ui-danger-box">{children}</div>
+    </section>
+  );
+}
+export function DangerRow({ title, description, action }: { title: string; description: ReactNode; action: ReactNode }) {
+  return (
+    <div className="ui-danger-row">
+      <div>
+        <strong>{title}</strong>
+        <p>{description}</p>
+      </div>
+      {action}
+    </div>
+  );
+}

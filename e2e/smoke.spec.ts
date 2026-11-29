@@ -127,3 +127,25 @@ test('Discord sign-up: pair Minecraft, then the paired screen', async ({ page })
   await expect(page.getByRole('heading', { name: 'All paired' })).toBeVisible();
 });
 
+test('danger zone deletes chosen data through a pop-up', async ({ page }) => {
+  const account = { uuid: '00000000000040008000000000000def', username: 'DevPlayer', trackingEnabled: true, modLastSeenAt: null, modVersion: null, createdAt: new Date().toISOString() };
+  let sent: unknown = null;
+  await page.route('**/v1/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(account) }));
+  await page.route('**/v1/me/privacy', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/v1/me/data/delete', async (r) => {
+    sent = r.request().postDataJSON();
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ deleted: { money: 12 } }) });
+  });
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'Danger zone' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete data' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete data' });
+  const confirm = dialog.getByRole('button', { name: 'Delete forever' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByText('Money history').click();
+  await dialog.getByRole('textbox').fill('DELETE');
+  await confirm.click();
+  await expect(page.getByText('Deleted money history (12).')).toBeVisible();
+  expect(sent).toEqual({ scopes: ['money'], confirm: 'DELETE' });
+});
+
