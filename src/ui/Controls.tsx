@@ -66,3 +66,16 @@ export function Switch({ checked, onChange, label, hint }: { checked: boolean; o
     </div>
   );
 }
+
+/** Small pill tabs (Monthly / Yearly, Day / Week / Month). A radio group, like Segmented, but compact. */
+export function Pills<K extends string>({ label, value, options, onChange }: { label: string; value: K; options: { key: K; label: ReactNode }[]; onChange: (key: K) => void }) {
+  return (
+    <div className="ui-pills" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.key} type="button" role="radio" aria-checked={value === o.key} onClick={() => onChange(o.key)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -67,7 +67,8 @@ function ResponseTime() {
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const [series, setSeries] = usePersisted<'average' | 'slowest'>('ss:latency-series', ['average', 'slowest'], 'average');
-  const [view, setView] = usePersisted<'steps' | 'bars'>('ss:latency-view', ['steps', 'bars'], 'steps');
+  // Straight-line step graph only (the design rules out bars and curves here)
+  const view = 'steps' as 'steps' | 'bars';
 
   useEffect(() => {
     let alive = true;
@@ -158,7 +159,6 @@ function ResponseTime() {
         </div>
         <div className="sp-controls">
           <Segmented label="Show" value={series} options={[{ key: 'average', label: 'Average' }, { key: 'slowest', label: 'Slowest' }]} onChange={setSeries} className="sp-range" />
-          <Segmented label="Chart" value={view} options={[{ key: 'steps', label: 'Steps' }, { key: 'bars', label: 'Bars' }]} onChange={setView} className="sp-range" />
           <Segmented label="Time range" value={range} options={RANGES.map((r) => ({ key: r.key, label: r.label }))} onChange={pick} className="sp-range" />
         </div>
       </div>
@@ -201,7 +201,6 @@ function ResponseTime() {
               ))}
               {view === 'steps' ? (
                 <>
-                  <path d={area} className="sp-spark-area" />
                   <path d={line} className="sp-spark-line" vectorEffect="non-scaling-stroke" />
                 </>
               ) : (

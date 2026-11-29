@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useSession } from '../lib/session';
 import { useIsStaff } from '../lib/staff';
-import { Notice, PageHeader } from '../ui';
+import { Notice } from '../ui';
 import { Dashboard } from './admin/Dashboard';
 import { Players } from './admin/Players';
 import { Releases } from './admin/Releases';
 
 const TABS = [
-  { key: 'dashboard', label: 'Dashboard' },
-  { key: 'players', label: 'Players and plans' },
-  { key: 'releases', label: 'Mod releases' },
+  { key: 'dashboard', label: 'Overview' },
+  { key: 'players', label: 'Players' },
+  { key: 'releases', label: 'Releases' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
@@ -28,22 +28,27 @@ export function AdminPage() {
 
   return (
     <main className="wrap adm">
-      <PageHeader title="Admin" lede="Server health, players and plans, and mod releases. Every action here is logged." />
-      {loading ? null : !account ? (
-        <Notice>Sign in to use the admin area.</Notice>
-      ) : !staff ? (
-        <Notice>Checking staff access… If this stays, your Discord account doesn’t have the staff role.</Notice>
-      ) : (
-        <>
-          <div className="adm-tabs" role="tablist" aria-label="Admin sections">
+      <header className="adm-top">
+        <div>
+          <span className="adm-kicker">STAFF ONLY</span>
+          <h1>Staff</h1>
+        </div>
+        {staff && account && (
+          <div className="ui-pills" role="tablist" aria-label="Staff sections">
             {TABS.map((t) => (
-              <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'on' : ''} onClick={() => pick(t.key)}>
+              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} aria-pressed={tab === t.key} onClick={() => pick(t.key)}>
                 {t.label}
               </button>
             ))}
           </div>
-          <div role="tabpanel">{tab === 'dashboard' ? <Dashboard /> : tab === 'players' ? <Players /> : <Releases />}</div>
-        </>
+        )}
+      </header>
+      {loading ? null : !account ? (
+        <Notice>Sign in to use the staff area.</Notice>
+      ) : !staff ? (
+        <Notice>Checking staff access… If this stays, your Discord account doesn’t have the staff role.</Notice>
+      ) : (
+        <div role="tabpanel">{tab === 'dashboard' ? <Dashboard /> : tab === 'players' ? <Players /> : <Releases />}</div>
       )}
     </main>
   );

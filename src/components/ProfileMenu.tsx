@@ -4,7 +4,8 @@ import { api } from '../lib/api';
 import { Link, navigate, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { useIsStaff } from '../lib/staff';
-import { Badge, Switch } from '../ui';
+import { Icon } from './Icon';
+import { ICONS } from './nav';
 import { Avatar, useIdentity } from './Avatar';
 
 interface Alt {
@@ -18,7 +19,7 @@ export function ProfileMenu() {
   const { account, logout, reload } = useSession();
   const me = useIdentity();
   const staff = useIsStaff();
-  const { canTheme, perks, setPerks } = useAccountTheme();
+  const { tier } = useAccountTheme();
   const path = usePath();
   const [open, setOpen] = useState(false);
   const [alts, setAlts] = useState<Alt[]>([]);
@@ -61,13 +62,29 @@ export function ProfileMenu() {
       {open && (
         <div className="profile-menu" id="profile-menu" role="region" aria-label="Account menu">
           <div className="profile-menu-head">
-            <Avatar src={me.image} size={36} className={me.isDiscord ? 'avatar-round' : ''} />
+            <PlanAvatar src={me.image} size={36} round={me.isDiscord} tier={tier} />
             <span>
               <strong>{me.name}</strong>
-              {me.handle && <span className="muted small">{me.handle}</span>}
-              {canTheme ? <Badge tone="accent">Pro / Max</Badge> : <span className="muted small">Free plan</span>}
+              <span className="muted small">
+                {me.handle ? `${me.handle} · ` : ''}
+                {tier === 'free' ? 'Free plan' : <span className="gold-text plan-name">{tier === 'pro' ? 'Pro' : 'Max'}</span>}
+              </span>
             </span>
           </div>
+
+          {tier === 'free' && (
+            <Link href="/upgrade" className="ui-btn ui-btn-gold-soft ui-btn-md pm-upgrade">
+              <Icon d={ICONS.crown} size={16} />
+              Upgrade
+            </Link>
+          )}
+          {tier === 'pro' && (
+            <Link href="/upgrade" className="pm-upgrade-max">
+              <Icon d={ICONS.crown} />
+              <span className="grow">Upgrade to Max</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </Link>
+          )}
 
           {alts.length > 1 && (
             <div className="profile-menu-section">
@@ -81,23 +98,18 @@ export function ProfileMenu() {
             </div>
           )}
 
-          {canTheme && (
-            <div className="profile-menu-section">
-              <Switch checked={perks} onChange={setPerks} label="Show my perks" hint="Your theme colours. Off keeps them saved." />
-            </div>
-          )}
-
           <nav className="profile-menu-links" aria-label="Account">
             <Link href="/profile">Profile</Link>
             <Link href="/settings">Settings</Link>
+            {tier !== 'free' && <Link href="/settings#plan">Manage plan</Link>}
             {staff && <Link href="/staff">Admin</Link>}
             <button type="button" onClick={() => void logout().then(() => navigate('/'))}>Sign out</button>
           </nav>
         </div>
       )}
       <button ref={button} type="button" className="side-user" aria-expanded={open} aria-controls="profile-menu" title="Account menu" onClick={() => setOpen((o) => !o)}>
-        <Avatar src={me.image} size={26} className={me.isDiscord ? 'avatar-round' : ''} />
-        <span className="side-user-text">
+        <PlanAvatar src={me.image} size={26} round={me.isDiscord} tier={tier} />
+        <span className="side-user-text side-label-text">
           <strong>{me.name}</strong>
           <span>{me.handle ?? 'Signed in'}</span>
         </span>
@@ -106,5 +118,19 @@ export function ProfileMenu() {
         </svg>
       </button>
     </div>
+  );
+}
+
+/** Avatar with the paid marks: a small gold crown for Pro and Max, plus a gold ring for Max */
+export function PlanAvatar({ src, size, round, tier }: { src: string | null; size: number; round: boolean; tier: 'free' | 'pro' | 'max' }) {
+  return (
+    <span className={`plan-avatar plan-${tier}`} style={{ width: size, height: size }}>
+      <Avatar src={src} size={size} className={round ? 'avatar-round' : ''} />
+      {tier !== 'free' && (
+        <span className="plan-crown" aria-label={tier === 'pro' ? 'Pro' : 'Max'} role="img">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" /></svg>
+        </span>
+      )}
+    </span>
   );
 }

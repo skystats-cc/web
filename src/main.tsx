@@ -8,6 +8,7 @@ import '@fontsource/manrope/800.css';
 import './styles.css';
 import './theme.css';
 import './ui/ui.css';
+import './ui/fx.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

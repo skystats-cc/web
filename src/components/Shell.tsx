@@ -1,113 +1,137 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
-import { avatarUrl } from '../lib/format';
-import { LINKS, statusHref } from '../lib/links';
+import { statusHref } from '../lib/links';
 import { Link, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
-import { useIsStaff } from '../lib/staff';
 import { Button } from '../ui';
+import { Icon } from './Icon';
+import { ICONS, NAV, titleFor, type NavItem } from './nav';
 import { ProfileMenu } from './ProfileMenu';
+import { QuickSwitcher } from './QuickSwitcher';
 
-// ---------------------------------------------------------------- icons (stroke, 15px, decorative)
-const I = {
-  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
-  status: 'M3 12h4l3-8 4 16 3-8h4',
-  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
-  menu: 'M4 7h16M4 12h16M4 17h16',
-  profile: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
-  admin: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z',
-};
-function Icon({ d }: { d: string }) {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d={d} />
-    </svg>
-  );
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    return (JSON.parse(window.localStorage.getItem(key) ?? 'null') as T | null) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function writeJson(key: string, v: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* this visit only */
+  }
 }
 
-const TITLES: [RegExp, string][] = [
-  [/^\/download/, 'Download'],
-  [/^\/settings/, 'Settings'],
-  [/^\/profile/, 'Profile'],
-  [/^\/staff/, 'Admin'],
-  [/^\/link/, 'Link Minecraft'],
-  [/^\/paired/, 'Paired'],
-  [/^\/(privacy|cookies)/, 'Privacy'],
-  [/^\/terms/, 'Terms'],
-];
-const titleFor = (path: string) => TITLES.find(([re]) => re.test(path))?.[1] ?? 'Home';
-
 /**
- * The app frame: a sidebar (brand, navigation, account) and a top bar (page title, quick links,
- * main action). On phones the sidebar slides in from the menu button.
+ * The app frame: the shared sidebar (brand, Jump to…, grouped and collapsible sections, account)
+ * and a top bar. On phones the sidebar slides in from the menu button; on desktop it can shrink to icons.
  */
 export function Shell({ children }: { children: ReactNode }) {
   const { account, pending, loading } = useSession();
-  const staff = useIsStaff();
   const path = usePath();
   const [menu, setMenu] = useState(false);
+  const [jump, setJump] = useState(false);
+  const [closed, setClosed] = useState<Record<string, boolean>>(() => readJson('ss:nav-closed', {}));
+  const [rail, setRail] = useState<boolean>(() => readJson('ss:nav-rail', false));
   useEffect(() => setMenu(false), [path]);
-  // Close the drawer with Escape
   useEffect(() => {
-    if (!menu) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && menu) setMenu(false);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setJump((j) => !j);
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [menu]);
 
-  const active = (href: string) => (href === '/' ? titleFor(path) === 'Home' : path === href || path.startsWith(`${href}/`));
-  const item = (href: string, label: string, icon: string) => (
-    <Link href={href} className={`side-link ${active(href) ? 'active' : ''}`} aria-current={active(href) ? 'page' : undefined}>
-      <Icon d={icon} />
-      <span className="grow">{label}</span>
-    </Link>
-  );
+  const toggleSection = (key: string) => {
+    const next = { ...closed, [key]: !closed[key] };
+    setClosed(next);
+    writeJson('ss:nav-closed', next);
+  };
+  const toggleRail = () => {
+    setRail(!rail);
+    writeJson('ss:nav-rail', !rail);
+  };
+  const isActive = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+  const link = (i: NavItem) => {
+    const on = isActive(i.href);
+    const cls = `side-link fx-row ${on ? 'active' : ''} ${i.gold ? 'gold' : ''}`;
+    const body = (
+      <>
+        <Icon d={i.icon} />
+        <span className="side-label-text">{i.label}</span>
+      </>
+    );
+    // Status is its own site in production (status.skystats.cc)
+    if (i.href === '/status') return <a key={i.href} href={statusHref()} className={cls} title={rail ? i.label : undefined}>{body}</a>;
+    return (
+      <Link key={i.href} href={i.href} className={cls} aria-current={on ? 'page' : undefined} title={rail ? i.label : undefined}>
+        {body}
+      </Link>
+    );
+  };
+
+  const signedIn = Boolean(account);
+  const sections = NAV.map((s) => ({ ...s, items: s.items.filter((i) => signedIn || !i.auth) })).filter((s) => s.items.length);
 
   return (
-    <div className={`app ${menu ? 'menu-open' : ''}`}>
+    <div className={`app ${menu ? 'menu-open' : ''} ${rail ? 'rail' : ''}`}>
       <aside className="sidebar" aria-label="Main">
-        <Link href="/" className="side-brand">
-          <img src="/favicon.svg" alt="" width={22} height={22} />
-          <span>SkyStats</span>
-        </Link>
+        <div className="side-top">
+          <Link href="/" className="side-brand">
+            <img src="/favicon.svg" alt="" width={18} height={18} />
+            <span className="side-label-text">SkyStats</span>
+          </Link>
+          <button type="button" className="side-collapse" aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} aria-pressed={rail} onClick={toggleRail}>
+            <Icon d={ICONS.panel} />
+          </button>
+        </div>
+        <button type="button" className="side-search" onClick={() => setJump(true)} aria-keyshortcuts="Control+K" title={rail ? 'Jump to… (Ctrl K)' : undefined}>
+          <Icon d={ICONS.search} size={14} />
+          <span className="side-label-text grow">Jump to…</span>
+          <kbd className="side-label-text">Ctrl K</kbd>
+        </button>
         <nav id="main-nav" className={menu ? 'open' : ''}>
-          {item('/', 'Home', I.home)}
-          {item('/download', 'Download', I.download)}
-          <a href={statusHref()} className="side-link">
-            <Icon d={I.status} />
-            <span className="grow">Status</span>
-          </a>
-          {account && (
-            <>
-              <div className="side-gap" role="separator" />
-              {item('/profile', 'Profile', I.profile)}
-              {item('/settings', 'Settings', I.settings)}
-              {staff && item('/staff', 'Admin', I.admin)}
-            </>
-          )}
+          {sections.map((s) => {
+            const open = !closed[s.key] || rail;
+            return (
+              <div key={s.key} className="side-section">
+                {s.label && (
+                  <button type="button" className="side-group" aria-expanded={open} onClick={() => toggleSection(s.key)}>
+                    <span>{s.label}</span>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="side-caret">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </button>
+                )}
+                {open && <div className="side-items">{s.items.map(link)}</div>}
+              </div>
+            );
+          })}
         </nav>
         <div className="side-spacer" />
         <div className="side-account">
           {loading ? null : account ? (
             <ProfileMenu />
           ) : pending ? (
-            <Link href="/link" className="side-user" title="Finish setting up: pair your Minecraft account">
+            <Link href="/link" className="side-user fx-row" title="Link your Minecraft account">
               <span className="initial-mark small" aria-hidden>
                 {(pending.discordUsername ?? '?').slice(0, 1).toUpperCase()}
               </span>
-              <span className="side-user-text">
+              <span className="side-user-text side-label-text">
                 <strong>{pending.discordUsername ?? 'Discord'}</strong>
-                <span className="accent-text">Pair Minecraft to finish</span>
+                <span className="accent-text">Link Minecraft</span>
               </span>
             </Link>
           ) : (
-            <div className="side-signin">
-              <Button href="/link">Link Minecraft</Button>
-              <Button variant="secondary" href={api.discord.startUrl('login')}>
-                Continue with Discord
-              </Button>
-            </div>
+            <Button variant="secondary" href={api.discord.startUrl('login')} className="side-signin">
+              Sign in
+            </Button>
           )}
         </div>
       </aside>
@@ -116,24 +140,29 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="app-main">
         <header className="topbar">
           <button className="icon-button menu-toggle" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu((m) => !m)}>
-            <Icon d={I.menu} />
+            <Icon d={ICONS.menu} />
             <span className="sr-only">Menu</span>
           </button>
           <span className="topbar-title">{titleFor(path)}</span>
           <span className="grow" />
-          <nav className="topbar-links" aria-label="Quick links">
-            <Link href="/download">Download</Link>
-            <a href={statusHref()}>Status</a>
-            <a href={LINKS.github} target="_blank" rel="noreferrer">GitHub</a>
-          </nav>
+          <button type="button" className="icon-button search-mobile" aria-label="Jump to" onClick={() => setJump(true)}>
+            <Icon d={ICONS.search} />
+          </button>
           {!account && !pending && !loading && (
-            <Button size="sm" href="/link" className="topbar-cta">
-              Link Minecraft
+            <Button size="sm" variant="discord" href={api.discord.startUrl('login')} className="topbar-cta">
+              Sign in with Discord
             </Button>
           )}
         </header>
+        {pending && !path.startsWith('/link') && (
+          <div className="link-banner" role="status">
+            <span>Signed in with Discord. Link your Minecraft account to start tracking.</span>
+            <Button size="sm" href="/link">Link Minecraft</Button>
+          </div>
+        )}
         {children}
       </div>
+      <QuickSwitcher open={jump} onClose={() => setJump(false)} />
     </div>
   );
 }

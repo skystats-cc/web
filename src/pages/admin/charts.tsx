@@ -41,13 +41,11 @@ function Tip({ at, n, title, rows }: { at: number; n: number; title: string; row
   );
 }
 
-/** One bar per day. Hover or focus a day for its value; the busiest day is marked. */
+/** One step per day. Hover or focus a day for its value; the busiest day is marked. */
 export function DailyBars({ points, label, unit = '', labelFor = dayLabel }: { points: DayPoint[]; label: string; unit?: string; labelFor?: (d: string) => string }) {
   const W = 600;
   const H = 120;
   const max = Math.max(...points.map((p) => p.v), 1);
-  const gap = points.length > 45 ? 1 : 3;
-  const bw = (W - gap * (points.length - 1)) / Math.max(points.length, 1);
   const total = points.reduce((s, p) => s + p.v, 0);
   const peak = points.reduce((a, p) => (p.v > a.v ? p : a), points[0] ?? { day: '', v: 0 });
   const [hi, hv] = useColumnHover(points.length);
@@ -60,10 +58,13 @@ export function DailyBars({ points, label, unit = '', labelFor = dayLabel }: { p
           {[0.5, 1].map((f) => (
             <line key={f} x1="0" x2={W} y1={H - H * f * 0.96} y2={H - H * f * 0.96} className="adm-grid-line" vectorEffect="non-scaling-stroke" />
           ))}
-          {points.map((p, i) => {
-            const h = Math.max(p.v > 0 ? 2 : 0, (p.v / max) * (H - 4));
-            return <rect key={p.day} x={i * (bw + gap)} y={H - h} width={bw} height={h} rx="2" className={`adm-bar${hi === i ? ' hot' : ''}`} />;
-          })}
+          {/* A step line, not bars: each day holds flat across its slot (straight lines only) */}
+          <path
+            d={points.map((p, i) => `${i ? 'V' : 'M0 '}${(H - (p.v / max) * (H - 4)).toFixed(1)}H${(((i + 1) * W) / points.length).toFixed(1)}`).join('')}
+            className="adm-step"
+            vectorEffect="non-scaling-stroke"
+          />
+          {hi !== null && <rect x={(hi * W) / points.length} y="0" width={W / points.length} height={H} className="adm-step-hot" />}
         </svg>
         {hp && hi !== null && <Tip at={hi} n={points.length} title={labelFor(hp.day)} rows={[{ label: label.replace(/ per day$/, ''), value: `${num(hp.v)}${unit}` }]} />}
       </div>
