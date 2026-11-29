@@ -1,0 +1,123 @@
+/* ===========================================================================
+   Shared effects (the Interactions board). Small, immediate feedback you feel
+   more than notice: nothing bounces, nothing waits on an animation.
+
+   Press 80ms (scale .97) · hover / colour 120ms · popover, menu, expand 180ms
+   · toast in 180ms · done-state hold 1500ms (see useDone).
+
+   The Animations switch in Settings (and the device's reduced-motion setting,
+   which is its default) sets <html data-motion="reduced">: movement stops,
+   colour changes stay.
+   =========================================================================== */
+:root {
+  --fx-press: 80ms;
+  --fx-hover: 120ms;
+  --fx-pop: 180ms;
+  --fx-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Gold and the crown mean paid. Nothing else uses gold. */
+  --gold: #ffc53d;
+  --gold-text: #ffd36b;
+  --gold-line: rgb(255 197 61 / 0.45);
+  --gold-tint: rgb(255 197 61 / 0.06);
+}
+:root[data-theme='light'] { --gold: #c98a00; --gold-text: #8a5a00; --gold-line: rgb(201 138 0 / 0.5); --gold-tint: rgb(201 138 0 / 0.07); }
+
+/* ---------------------------------------------------------------- base feedback on every control */
+a, button, input, select, textarea, [role='tab'], [role='radio'], [role='switch'], .ui-btn {
+  transition:
+    background-color var(--fx-hover) ease, border-color var(--fx-hover) ease, color var(--fx-hover) ease,
+    box-shadow var(--fx-hover) ease, filter var(--fx-hover) ease, transform var(--fx-press) ease;
+}
+.ui-btn:hover:not(:disabled), .fx-hover:hover { filter: brightness(1.15); }
+button:active:not(:disabled), .ui-btn:active:not(:disabled), a.fx-press:active, [role='tab']:active, [role='radio']:active { transform: scale(0.97); }
+/* Big surfaces (cards, list rows) don't shrink: they only tint */
+.fx-row { border-radius: 8px; transition: background-color var(--fx-hover) ease; }
+.fx-row:hover { background: var(--hover); }
+
+/* ---------------------------------------------------------------- one-shot "done" pop (Copied ✓, Saved) */
+@keyframes fx-pop { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.fx-pop { animation: fx-pop 0.25s ease-out; }
+.fx-done { border-color: color-mix(in srgb, var(--good) 50%, var(--line)) !important; color: var(--good) !important; background: color-mix(in srgb, var(--good) 8%, transparent) !important; }
+
+/* ---------------------------------------------------------------- popovers, menus, expanding panels */
+@keyframes fx-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.fx-in { animation: fx-in var(--fx-pop) var(--fx-out) both; }
+
+/* ---------------------------------------------------------------- waiting on you (only /link-style moments; pages use skeletons) */
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+.fx-spinner { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: fx-spin 0.8s linear infinite; flex: none; }
+
+/* ---------------------------------------------------------------- toasts */
+.ui-toasts { position: fixed; z-index: 100; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.ui-toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line-strong); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); color: var(--text); font-size: 13px; animation: fx-in var(--fx-pop) var(--fx-out) both; }
+.ui-toast .ui-dot { background: var(--good); }
+.ui-toast.bad .ui-dot { background: var(--bad); }
+.ui-toast button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; padding: 2px 4px; margin-left: 4px; cursor: pointer; border-radius: 4px; }
+.ui-toast button:hover { color: var(--text); }
+
+/* ---------------------------------------------------------------- gold (paid) */
+.ui-btn-gold { background: var(--gold); color: #000 !important; }
+.ui-btn-gold-soft { border: 1px solid var(--gold-line); background: linear-gradient(135deg, rgb(255 197 61 / 0.16), rgb(255 138 0 / 0.08)); color: var(--gold-text) !important; }
+.gold-text { color: var(--gold-text) !important; }
+
+/* ---------------------------------------------------------------- pill tabs (Monthly / Yearly, Day / Week) */
+.ui-pills { display: inline-flex; flex-wrap: nowrap; gap: 4px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.ui-pills::-webkit-scrollbar { display: none; }
+.ui-pills button { height: 30px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.ui-pills button:hover { color: var(--text); }
+.ui-pills button[aria-checked='true'], .ui-pills button[aria-pressed='true'] { background: var(--hover); color: var(--text); font-weight: 600; }
+
+/* ---------------------------------------------------------------- Animations off: movement stops, colour stays */
+:root[data-motion='reduced'] *, :root[data-motion='reduced'] *::before, :root[data-motion='reduced'] *::after {
+  animation: none !important;
+  transition-property: color, background-color, border-color, box-shadow, filter !important;
+  scroll-behavior: auto !important;
+}
+:root[data-motion='reduced'] *:active { transform: none !important; }
+:root[data-motion='reduced'] .reveal { opacity: 1; transform: none; }
+
+/* ---------------------------------------------------------------- "On this page" jump lists */
+.ui-jump ul { list-style: none; margin: 0; padding: 0; }
+.ui-jump a { text-decoration: none !important; }
+.ui-jump-pills ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.ui-jump-pills a { display: inline-block; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted) !important; font-size: 13px; }
+.ui-jump-pills a:hover { color: var(--text) !important; }
+.ui-jump-pills a[aria-current] { background: var(--hover); border-color: var(--hover); color: var(--text) !important; font-weight: 600; }
+.ui-jump-side { position: sticky; top: 64px; max-height: calc(100vh - 88px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.ui-jump-title { color: var(--muted); font-size: 12px; font-weight: 600; padding-left: 12px; }
+.ui-jump-side a { display: block; padding: 5px 12px; border-left: 2px solid var(--line); color: var(--muted) !important; line-height: 1.4; }
+.ui-jump-side a:hover { color: var(--text) !important; }
+.ui-jump-side a[aria-current] { border-left-color: var(--accent); color: var(--text) !important; font-weight: 500; }
+/* Headings a jump list points at land below the sticky top bar */
+[id] { scroll-margin-top: 64px; }
+
+/* ---------------------------------------------------------------- step chart */
+.ui-chart { position: relative; }
+.ui-chart.dim .ui-chart-plot { opacity: 0.15; filter: blur(2px); pointer-events: none; }
+.ui-chart-plot { position: relative; cursor: crosshair; touch-action: pan-y; }
+.ui-chart svg { display: block; overflow: visible; }
+.ui-chart-grid { stroke: var(--hover); stroke-width: 1; }
+.ui-chart-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--accent) 50%, transparent); pointer-events: none; }
+.ui-chart-tip { position: absolute; top: 0; transform: translateX(10px); z-index: 3; padding: 6px 10px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); display: flex; flex-direction: column; gap: 2px; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.ui-chart-tip.left { transform: translateX(calc(-100% - 10px)); }
+.ui-chart-tip strong { font-family: var(--mono); font-size: 11px; color: var(--text); }
+.ui-chart-tip span { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.ui-chart-tip i { width: 8px; height: 3px; border-radius: 2px; display: inline-block; }
+.ui-chart-tip b { margin-left: auto; padding-left: 10px; color: var(--text); font-variant-numeric: tabular-nums; }
+/* Plan gate laid over a blurred chart */
+.ui-gate { position: absolute; inset: 0; display: grid; place-items: center; z-index: 4; }
+.ui-gate > div { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 18px 22px; border-radius: 12px; background: var(--panel); border: 1px solid var(--gold-line); max-width: 360px; }
+.ui-gate strong { font-size: 14px; }
+.ui-gate span { font-size: 12px; color: var(--muted); }
+.ui-gate a { color: var(--gold-text) !important; font-weight: 600; font-size: 13px; text-decoration: none !important; }
+
+/* ---------------------------------------------------------------- plain select, compare picker, public profile */
+.ui-select { height: 32px; padding: 0 28px 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font: inherit; font-size: 13px; }
+.ui-select:hover { border-color: var(--line-strong); }
+.dash-compare { display: grid; gap: 12px; }
+.up-gift-to { display: grid; gap: 6px; }
+.up-gift-to input { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font: inherit; }
+.prof-pub-head { border-radius: 10px; image-rendering: pixelated; }
+.prof-pub-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.prof-pub-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.prof-pub-list li .mono { grid-row: 1 / span 2; grid-column: 2; align-self: center; }

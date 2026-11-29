@@ -3,17 +3,17 @@ import { sanitizeTheme, themeVars, type UiTheme } from '../ui';
 import { api } from './api';
 import { useSession } from './session';
 
+export type PlanTier = 'free' | 'pro' | 'max';
+
 interface AccountTheme {
-  /** Pro and Max can pick a theme */
+  /** The signed-in account's plan (free while loading or signed out) */
+  tier: PlanTier;
+  /** Pro and Max can pick a theme. It always applies: there's no "show my perks" switch any more. */
   canTheme: boolean;
   theme: UiTheme | null;
   setTheme: (t: UiTheme | null) => void;
-  /** Show or hide the perks of the plan (theme colours) without losing them. On by default. */
-  perks: boolean;
-  setPerks: (on: boolean) => void;
 }
-const Ctx = createContext<AccountTheme>({ canTheme: false, theme: null, setTheme: () => {}, perks: true, setPerks: () => {} });
-const PERKS_KEY = 'ss:perks';
+const Ctx = createContext<AccountTheme>({ tier: 'free', canTheme: false, theme: null, setTheme: () => {} });
 
 // Stored on this device for now. When the server stores themes, load and save them here instead;
 // nothing else changes, because every component already reads the theme's CSS variables.
@@ -29,25 +29,19 @@ function readStored(): UiTheme | null {
 /** Applies a paid account's theme to the whole site (CSS variables on <html>) */
 export function AccountThemeProvider({ children }: { children: ReactNode }) {
   const { account } = useSession();
-  const [canTheme, setCanTheme] = useState(false);
+  const [tier, setTier] = useState<PlanTier>('free');
   const [theme, setThemeState] = useState<UiTheme | null>(readStored);
-  const [perks, setPerksState] = useState(() => {
-    try {
-      return window.localStorage.getItem(PERKS_KEY) !== 'off';
-    } catch {
-      return true;
-    }
-  });
+  const canTheme = tier !== 'free';
 
   useEffect(() => {
-    if (!account) return setCanTheme(false);
+    if (!account) return setTier('free');
     api.billing
       .entitlement()
-      .then((e) => setCanTheme(e.tier === 'pro' || e.tier === 'max'))
-      .catch(() => setCanTheme(false));
+      .then((e) => setTier(e.tier))
+      .catch(() => setTier('free'));
   }, [account?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const active = canTheme && perks ? theme : null;
+  const active = canTheme ? theme : null;
   useEffect(() => {
     const root = document.documentElement;
     const vars = themeVars(active) as Record<string, string>;
@@ -68,17 +62,8 @@ export function AccountThemeProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const setPerks = (on: boolean) => {
-    setPerksState(on);
-    try {
-      if (on) window.localStorage.removeItem(PERKS_KEY);
-      else window.localStorage.setItem(PERKS_KEY, 'off');
-    } catch {
-      /* this visit only */
-    }
-  };
 
-  return <Ctx.Provider value={{ canTheme, theme, setTheme, perks, setPerks }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ tier, canTheme, theme, setTheme }}>{children}</Ctx.Provider>;
 }
 
 export const useAccountTheme = () => useContext(Ctx);

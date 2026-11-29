@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link } from '../lib/router';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'gradient' | 'danger' | 'danger-outline' | 'discord';
+export type ButtonVariant = 'primary' | 'secondary' | 'gradient' | 'danger' | 'danger-outline' | 'discord' | 'gold' | 'gold-soft';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface Common {

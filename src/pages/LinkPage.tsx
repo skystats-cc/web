@@ -3,22 +3,28 @@ import { SkystatsApiError } from '@skystats/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { avatarUrl, mmss } from '../lib/format';
-import { navigate } from '../lib/router';
+import { Link } from '../lib/router';
 import { useSession } from '../lib/session';
-import { Button, Card, Notice, PageHeader, Row } from '../ui';
+import { Button, Notice, copyText } from '../ui';
 
 type State =
   | { step: 'loading' }
   | { step: 'waiting'; pairing: Pairing }
   | { step: 'expired' }
-  | { step: 'linked'; account: Account }
+  | { step: 'done'; account: Account; discordBlocked: boolean }
   | { step: 'error'; message: string };
 
+/**
+ * /link, for the first and any extra Minecraft account. Opens on the big code and a copy bar.
+ * Copy pops to "Copied ✓" and the green dot turns into a spinner. Mod help sits behind a toggle.
+ * Ends on a short "Linked as X" screen (this replaces /paired for Minecraft).
+ */
 export function LinkPage() {
   const session = useSession();
   const [state, setState] = useState<State>({ step: 'loading' });
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
+  const [setup, setSetup] = useState(false);
   const started = useRef(false);
   const discordNotice = DISCORD_RESULTS[new URLSearchParams(window.location.search).get('discord') ?? ''];
 
@@ -30,19 +36,17 @@ export function LinkPage() {
     } catch (err) {
       setState({
         step: 'error',
-        message:
-          err instanceof SkystatsApiError && err.status === 429
-            ? 'Too many codes requested. Wait a minute and try again.'
-            : "Couldn't reach SkyStats. Try again in a moment.",
+        message: err instanceof SkystatsApiError && err.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : "Couldn't reach SkyStats. Try again in a moment.",
       });
     }
   }, []);
 
-  // Get a code as soon as the page opens (unless already signed in)
+  // Already signed in: show who, with "Link another". Otherwise get a code straight away.
   useEffect(() => {
-    if (session.loading || session.account || started.current) return;
+    if (session.loading || started.current) return;
     started.current = true;
-    void newCode();
+    if (session.account) setState({ step: 'done', account: session.account, discordBlocked: false });
+    else void newCode();
   }, [session.loading, session.account, newCode]);
 
   // Countdown + poll. Keeps polling while the tab is in the background: the player is in game.
@@ -57,14 +61,9 @@ export function LinkPage() {
         const res = await api.pairing.poll(pairing.id, pairing.secret);
         if (res.status === 'linked' && res.account) {
           session.setAccount(res.account);
-          setState({ step: 'linked', account: res.account });
-          // The confirmation screen; tells it whether a Discord sign-up was linked too
-          const discord = res.discordLinked === true ? '&discord=1' : res.discordLinked === false ? '&discord=alt' : '';
-          navigate(`/paired?via=minecraft${discord}`);
+          setState({ step: 'done', account: res.account, discordBlocked: res.discordLinked === false });
           void session.reload();
-        } else if (res.status === 'expired') {
-          setState({ step: 'expired' });
-        }
+        } else if (res.status === 'expired') setState({ step: 'expired' });
       } catch {
         // transient; next poll retries
       }
@@ -75,156 +74,113 @@ export function LinkPage() {
     };
   }, [state, session]);
 
-
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // Fallback for non-secure contexts
-      const el = document.createElement('textarea');
-      el.value = text;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      el.remove();
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  }
-
-  if (!session.loading && session.account && state.step !== 'linked') {
-    const a = session.account;
-    return (
-      <main className="wrap narrow">
-        <Card center>
-          <img className="avatar-lg" src={avatarUrl(a.uuid, 64)} alt="" width={64} height={64} />
-          <h2>You're signed in as {a.username}</h2>
-          <p className="muted">This browser is already linked to your Minecraft account.</p>
-          <Row center>
-            <Button href="/">Go home</Button>
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                await session.logout();
-                started.current = false;
-              }}
-            >
-              Link a different account
-            </Button>
-          </Row>
-        </Card>
-      </main>
-    );
-  }
+  // Stay signed in: the server ties the new code to your Discord, so the account that claims it joins
+  // your account list (more than one needs Pro or Max). This browser then switches to the new account.
+  const linkAnother = () => void newCode();
 
   return (
-    <main className="wrap narrow">
-      <PageHeader
-        title={session.pending ? 'Pair your Minecraft account' : 'Link your Minecraft account'}
-        lede={session.pending ? undefined : 'Run one command in game to sign this browser in as your Minecraft account. No passwords, and your login never leaves Minecraft.'}
-      />
-      {session.pending && (
-        <Card className="signup-card">
-          <div className="signup-who">
-            <span className="initial-mark" aria-hidden>
-              {(session.pending.discordUsername ?? '?').slice(0, 1).toUpperCase()}
-            </span>
+    <div className="linkflow">
+      <header className="lf-top">
+        <Link href="/" className="side-brand">
+          <img src="/favicon.svg" alt="" width={18} height={18} />
+          <span>SkyStats</span>
+        </Link>
+      </header>
+      <main id="content" className="lf-main">
+        {state.step === 'done' ? (
+          <section className="lf-done fx-in">
+            <img className="lf-head" src={avatarUrl(state.account.uuid, 80)} alt="" width={80} height={80} />
             <div>
-              <strong>Signed up with Discord as {session.pending.discordUsername ?? 'your Discord account'}</strong>
+              <h1>Linked as {state.account.username}</h1>
+              <p className="muted">Stats appear as you play.</p>
+            </div>
+            {state.discordBlocked && (
+              <Notice tone="warn">
+                Your Discord is already on another Minecraft account. More than one needs Pro or Max, so this one is linked on its own.
+              </Notice>
+            )}
+            <div className="ui-row ui-row-center">
+              <Button size="lg" href="/dashboard">Dashboard</Button>
+              <Button size="lg" variant="secondary" onClick={linkAnother}>Link another</Button>
+            </div>
+          </section>
+        ) : (
+          <section className="lf-code">
+            <h1>Link your Minecraft account</h1>
+            {session.pending && (
               <p className="muted small">
-                One step left: pair the Minecraft account you play SkyBlock on. Discord is linked to it at the same time.
+                Signed in with Discord as {session.pending.discordUsername ?? 'you'}.{' '}
+                <button type="button" className="link-button" onClick={() => void session.logout().then(() => newCode())}>Not you?</button>
               </p>
-            </div>
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => void session.logout().then(() => navigate('/link'))}>
-            Not you? Sign out
-          </Button>
-        </Card>
-      )}
+            )}
+            {discordNotice && !session.pending && <Notice>{discordNotice}</Notice>}
 
-      {discordNotice && !session.pending && <Notice>{discordNotice}</Notice>}
-
-      <Card className="link-card" label="Pairing code">
-        {state.step === 'loading' && <p className="muted">Getting a code…</p>}
-
-        {state.step === 'error' && (
-          <>
-            <Notice tone="bad">{state.message}</Notice>
-            <Button onClick={() => void newCode()}>Try again</Button>
-          </>
-        )}
-
-        {state.step === 'expired' && (
-          <div className="center">
-            <h2>Code expired</h2>
-            <p className="muted">Codes last 10 minutes and work once.</p>
-            <Button onClick={() => void newCode()}>Get a new code</Button>
-          </div>
-        )}
-
-        {state.step === 'linked' && (
-          <div className="center linked">
-            <img className="avatar-lg" src={avatarUrl(state.account.uuid, 64)} alt="" width={64} height={64} />
-            <h2>Linked as {state.account.username}</h2>
-            <p className="muted">Finishing up…</p>
-          </div>
-        )}
-
-        {state.step === 'waiting' && (
-          <>
-            <div className="code" aria-label="Your pairing code">
-              {state.pairing.code}
-            </div>
-            <p className="muted center">
-              Expires in {mmss(new Date(state.pairing.expiresAt).getTime() - now)}
-            </p>
-
-            <ol className="steps">
-              <li>
-                <strong>Install the SkyStats mod</strong> (Fabric, Minecraft 26.2+) and launch the game.
-              </li>
-              <li>
-                <strong>Paste this command into chat:</strong>
-                <div className="command">
+            {state.step === 'loading' && <span className="lf-big lf-skel" aria-label="Getting a code" />}
+            {state.step === 'error' && (
+              <>
+                <Notice tone="bad">{state.message}</Notice>
+                <Button onClick={() => void newCode()}>Try again</Button>
+              </>
+            )}
+            {state.step === 'expired' && (
+              <>
+                <span className="lf-big dim" aria-hidden>------</span>
+                <p className="muted">That code expired. Codes last 10 minutes and work once.</p>
+                <Button onClick={() => void newCode()}>Get a new code</Button>
+              </>
+            )}
+            {state.step === 'waiting' && (
+              <>
+                <span className="lf-big" aria-label={`Your code: ${state.pairing.code}`}>{state.pairing.code.replace(/-/g, '')}</span>
+                <div className="lf-bar">
                   <code>{state.pairing.command}</code>
-                  <Button size="sm" onClick={() => void copy(state.pairing.command)}>{copied ? 'Copied!' : 'Copy'}</Button>
+                  <button
+                    type="button"
+                    key={copied ? 'c' : 'n'}
+                    className={`ui-btn ui-btn-primary ui-btn-md lf-copy ${copied ? 'fx-pop' : ''}`}
+                    onClick={() => void copyText(state.pairing.command).then(() => setCopied(true))}
+                  >
+                    {copied && (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+                    )}
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
                 </div>
-              </li>
-              <li>
-                <strong>Click [Confirm]</strong> in the chat message that appears. This page updates by itself.
-              </li>
-            </ol>
+                <p className="lf-status" role="status">
+                  {copied ? <span className="fx-spinner" aria-hidden /> : <span className="lf-dot" aria-hidden />}
+                  <span className={copied ? '' : 'muted'}>{copied ? 'Paste it in chat, waiting for you…' : 'Waiting for confirmation in game'}</span>
+                  <span className="muted">· {mmss(new Date(state.pairing.expiresAt).getTime() - now)}</span>
+                </p>
+                <p className="lf-warn muted small">Only run codes you got from this page yourself.</p>
+              </>
+            )}
 
-            <p className="waiting">
-              <span className="spinner" aria-hidden /> Waiting for the game…
-            </p>
-            <p className="warn">
-              Only run codes you got from this page yourself. Anyone who gets you to run their code can sign in as you.
-            </p>
-          </>
+            <div className="lf-help">
+              <button type="button" className="lf-toggle" aria-expanded={setup} aria-controls="lf-setup" onClick={() => setSetup(!setup)}>
+                Don’t have the mod?
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+              {setup && (
+                <div id="lf-setup" className="lf-setup fx-in">
+                  <span>
+                    Fabric, Minecraft 26.2+. Drop it in <code>mods</code>, launch, then use the code above.
+                  </span>
+                  <Button variant="secondary" href="/download">Download</Button>
+                </div>
+              )}
+            </div>
+          </section>
         )}
-      </Card>
-
-      {!session.pending && (
-        <Card center title="Or start with Discord">
-          <p className="muted small">
-            Sign in with Discord if you&rsquo;ve connected it before. New here? Sign up with Discord now and pair Minecraft
-            whenever you&rsquo;re in game; we keep your sign-up for 30 days.
-          </p>
-          <Button variant="discord" href={api.discord.startUrl('login')}>
-            Continue with Discord
-          </Button>
-        </Card>
-      )}
-    </main>
+      </main>
+    </div>
   );
 }
 
 const DISCORD_RESULTS: Record<string, string> = {
-  not_linked: 'That Discord account isn\u2019t connected to SkyStats yet. Link Minecraft below first, then connect Discord in Privacy settings.',
-  signed_up: 'Signed up with Discord. Pair your Minecraft account below to finish.',
+  not_linked: 'That Discord account isn’t on SkyStats yet. Link Minecraft here first.',
+  signed_up: 'Signed in with Discord. Link your Minecraft account to finish.',
   cancelled: 'Discord sign-in was cancelled.',
   expired: 'That sign-in link expired. Try again.',
-  invalid: 'Sign-in didn\u2019t match this browser. Try again from this page.',
-  unavailable: 'Discord sign-in isn\u2019t working right now. Try again in a few minutes, or link with Minecraft below.',
+  invalid: 'Sign-in didn’t match this browser. Try again.',
+  unavailable: 'Discord sign-in isn’t working right now. You can still link with Minecraft here.',
 };
