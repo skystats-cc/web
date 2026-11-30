@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { LEGAL } from '../../lib/legal';
+import { Footer } from '../../components/Footer';
 import { Link } from '../../lib/router';
 import { JumpList } from '../../ui';
 import { DOCS } from './docs';
@@ -46,6 +47,7 @@ export function LegalPage({ slug }: { slug: string }) {
           ))}
           {doc.footer && <footer className="lg-foot muted">{doc.footer}</footer>}
         </article>
+        <Footer />
       </main>
     </div>
   );

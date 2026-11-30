@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
-import { statusHref } from '../lib/links';
+import { onStatusHost, siteBase, statusHref } from '../lib/links';
 import { Link, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { Button } from '../ui';
@@ -28,9 +28,18 @@ function writeJson(key: string, v: unknown) {
  * The app frame: the shared sidebar (brand, Jump to…, grouped and collapsible sections, account)
  * and a top bar. On phones the sidebar slides in from the menu button; on desktop it can shrink to icons.
  */
-export function Shell({ children }: { children: ReactNode }) {
+/** Sign-in starts on the main site, also from status.skystats.cc */
+function signInUrl() {
+  const u = api.discord.startUrl('login');
+  return u.startsWith('/') ? siteBase() + u : u;
+}
+
+/** `topbar={false}`: the page has its own header (status page), so the top bar only shows on phones for the menu button */
+export function Shell({ children, topbar = true }: { children: ReactNode; topbar?: boolean }) {
   const { account, pending, loading } = useSession();
-  const path = usePath();
+  const realPath = usePath();
+  // status.skystats.cc serves the status page at /
+  const path = onStatusHost() ? '/status' : realPath;
   const [menu, setMenu] = useState(false);
   const [jump, setJump] = useState(false);
   const [closed, setClosed] = useState<Record<string, boolean>>(() => readJson('ss:nav-closed', {}));
@@ -68,7 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </>
     );
     // Status is its own site in production (status.skystats.cc)
-    if (i.href === '/status') return <a key={i.href} href={statusHref()} className={cls} title={rail ? i.label : undefined}>{body}</a>;
+    if (i.href === '/status') return <a key={i.href} href={statusHref()} className={cls} aria-current={on ? 'page' : undefined} title={rail ? i.label : undefined}>{body}</a>;
     return (
       <Link key={i.href} href={i.href} className={cls} aria-current={on ? 'page' : undefined} title={rail ? i.label : undefined}>
         {body}
@@ -80,7 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const sections = NAV.map((s) => ({ ...s, items: s.items.filter((i) => signedIn || !i.auth) })).filter((s) => s.items.length);
 
   return (
-    <div className={`app ${menu ? 'menu-open' : ''} ${rail ? 'rail' : ''}`}>
+    <div className={`app ${menu ? 'menu-open' : ''} ${rail ? 'rail' : ''} ${topbar ? '' : 'no-topbar'}`}>
       <aside className="sidebar" aria-label="Main">
         <div className="side-top">
           <Link href="/" className="side-brand">
@@ -129,7 +138,7 @@ export function Shell({ children }: { children: ReactNode }) {
               </span>
             </Link>
           ) : (
-            <Button variant="secondary" href={api.discord.startUrl('login')} className="side-signin">
+            <Button variant="secondary" href={signInUrl()} className="side-signin">
               Sign in
             </Button>
           )}
@@ -149,7 +158,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Icon d={ICONS.search} />
           </button>
           {!account && !pending && !loading && (
-            <Button size="sm" variant="discord" href={api.discord.startUrl('login')} className="topbar-cta">
+            <Button size="sm" variant="discord" href={signInUrl()} className="topbar-cta">
               Sign in with Discord
             </Button>
           )}
