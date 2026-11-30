@@ -29,13 +29,20 @@ const LegalPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ de
 
 export function App() {
   const path = usePath();
-  // status.skystats.cc (or /status) is a standalone page without the site frame
+  // status.skystats.cc (or /status locally): the shared sidebar with Status active, and the page's own header instead of the top bar
   if (onStatusHost() || path === '/status') {
     return (
       <PrefsProvider>
-        <Suspense fallback={null}>
-          <StatusPage />
-        </Suspense>
+        <SessionProvider>
+          <AccountThemeProvider>
+            <a className="skip-link" href="#content">Skip to content</a>
+            <Shell topbar={false}>
+              <Suspense fallback={null}>
+                <StatusPage />
+              </Suspense>
+            </Shell>
+          </AccountThemeProvider>
+        </SessionProvider>
       </PrefsProvider>
     );
   }
@@ -101,7 +108,8 @@ function Site({ path }: { path: string }) {
           <div id="content">
             <Suspense fallback={<PageSkeleton />}>{page}</Suspense>
           </div>
-          <Footer />
+          {/* Not on the staff area (board "Footer (shared)") */}
+          {path !== '/staff' && <Footer />}
         </Shell>
         </ToastProvider>
         </AccountThemeProvider>

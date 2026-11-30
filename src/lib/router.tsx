@@ -1,9 +1,15 @@
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+import { siteBase } from './links';
 
 // Tiny client-side router: three pages don't need a library. Caddy serves index.html for every path.
 const listeners = new Set<() => void>();
 
 export function navigate(to: string) {
+  // status.skystats.cc only serves the status page, so site links go back to skystats.cc
+  if (siteBase() && to.startsWith('/')) {
+    window.location.href = siteBase() + to;
+    return;
+  }
   if (to === window.location.pathname) return;
   window.history.pushState(null, '', to);
   window.scrollTo(0, 0);
@@ -25,6 +31,7 @@ export function usePath() {
 }
 
 export function Link({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+  if (siteBase() && href.startsWith('/')) return <a href={siteBase() + href} onClick={onClick} {...rest} />;
   return (
     <a
       href={href}

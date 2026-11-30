@@ -38,7 +38,7 @@ export function skystatsRows(input: { api: boolean | null; db: boolean | null; h
     { name: 'API', description: 'Used by the website, the mod and the Discord bot', status: up(input.api) },
     { name: 'Database', status: input.api === false ? 'unknown' : up(input.db) },
     {
-      name: 'Data collection',
+      name: 'Bazaar prices',
       description: 'Bazaar prices and Hypixel status, collected every minute',
       status: input.hypixelFailed ? 'unknown' : workerState(input.hypixel?.checkedAt, now),
     },

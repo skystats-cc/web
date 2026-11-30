@@ -62,25 +62,53 @@ test('download page has a version picker with install steps', async ({ page }) =
   await expect(page.getByText('~/Library/Application Support/minecraft/mods')).toBeVisible();
 });
 
-test('status page shows SkyStats components, a way back and a Hypixel link', async ({ page }) => {
+test('status page shows services, response time, incidents, a way back and a Hypixel link', async ({ page, isMobile }) => {
   await page.goto('/status');
-  await expect(page.getByRole('status')).toContainText('All systems operational');
-  await expect(page.getByRole('region', { name: 'SkyStats' }).getByText('Database')).toBeVisible();
-  const rt = page.getByRole('region', { name: 'Public API response time' });
+  // Small indicator in the header, no big banner and no outage header while all is well
+  await expect(page.locator('.sp2-sum')).toContainText('4/4 up');
+  await expect(page.getByText('All systems operational')).toHaveCount(0);
+  await expect(page.locator('.sp2-alert')).toHaveCount(0);
+  const svc = page.getByRole('region', { name: 'Services' });
+  await expect(svc.getByText('Database')).toBeVisible();
+  await expect(svc.locator('.sp2-bars').first().locator('.sp2-day')).toHaveCount(90);
+  // The shared sidebar is there with Status active
+  await expect(page.getByRole('complementary', { name: 'Main' }).getByRole('link', { name: 'Status' })).toHaveAttribute('aria-current', 'page');
+  const rt = page.getByRole('region', { name: 'API response time' });
   await expect(rt).toContainText('42 ms');
-  await rt.getByRole('radio', { name: '7 days' }).click();
-  await expect(rt.getByRole('radio', { name: '7 days' })).toHaveAttribute('aria-checked', 'true');
+  await rt.getByRole('radio', { name: '7d' }).click();
+  await expect(rt.getByRole('radio', { name: '7d' })).toHaveAttribute('aria-checked', 'true');
   // The graph only runs straight across and straight up or down
-  const d = await rt.locator('path.sp-spark-line').getAttribute('d');
+  const d = await rt.locator('path.sp2-line').getAttribute('d');
   expect(d).toMatch(/^[MHV0-9., -]+$/);
-  expect(d).not.toMatch(/L/);
   // Hovering shows the time and the ping
-  await rt.locator('svg.sp-spark').hover();
+  await rt.locator('svg.sp2-spark').hover();
   await expect(rt.getByRole('status')).toContainText('ms');
-  await expect(rt).not.toContainText('measured from your browser');
-  await expect(page.getByRole('link', { name: /Back to SkyStats/ })).toHaveAttribute('href', '/');
-  await expect(page.getByRole('link', { name: /Hypixel status/ })).toHaveAttribute('href', 'https://status.hypixel.net');
-  await expect(page.getByRole('region', { name: 'Hypixel' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Incident log' })).toBeVisible();
+  // The jump rail is for wide screens; phones scroll one column
+  if (!isMobile) await expect(page.getByRole('navigation', { name: 'On this page' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to skystats.cc' })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('link', { name: 'status.hypixel.net ↗' })).toHaveAttribute('href', 'https://status.hypixel.net');
+  await expect(page.locator('.site-footer2')).toContainText('Not affiliated with Hypixel');
+});
+
+test('status page shows a full-width header while something is down', async ({ page }) => {
+  await page.route(/\/readyz$/, (route) => route.fulfill({ status: 503, body: '' }));
+  await page.goto('/status');
+  await expect(page.locator('.sp2-alert')).toContainText('Database is down');
+  await expect(page.locator('.sp2-sum')).toContainText('3/4 up');
+  await expect(page.getByRole('region', { name: 'Incident log' })).toContainText('ongoing');
+});
+
+test('the shared footer is on app and legal pages but not the staff area', async ({ page }) => {
+  for (const path of ['/', '/upgrade', '/legal/cookies']) {
+    await page.goto(path);
+    const foot = page.locator('.site-footer2');
+    await expect(foot.getByRole('navigation', { name: 'Product' })).toBeVisible();
+    await expect(foot.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/legal/privacy-notice');
+    await expect(foot).not.toContainText(/\d+\/\d+ up/);
+  }
+  await page.goto('/staff');
+  await expect(page.locator('.site-footer2')).toHaveCount(0);
 });
 
 test('a paid account can theme the site', async ({ page }) => {
