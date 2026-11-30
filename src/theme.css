@@ -904,6 +904,8 @@ code { font-size: 0.92em; }
 .prof-ach { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .prof-ach li { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .prof-ach li.locked { opacity: 0.5; }
+.prof-ach-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.prof-ach-pct { font-family: var(--mono, monospace); color: var(--muted, inherit); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- /coop */
 .wrap.coop { max-width: 1000px; display: flex; flex-direction: column; gap: 20px; }

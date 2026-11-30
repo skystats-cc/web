@@ -29,7 +29,7 @@ export function ProfilePage() {
   const [worth, setWorth] = useState<{ t: number; v: number | null }[] | null>(null);
   const [sessions, setSessions] = useState<{ id: string; startedAt: string; minutes: number; coins: number | null; coinsPerHour: number | null; activity: string | null }[] | null>(null);
   const [drops, setDrops] = useState<{ at: string; itemName: string | null; type: string }[]>([]);
-  const [achievements, setAchievements] = useState<{ key: string; name: string; description: string; earnedAt: string | null }[]>([]);
+  const [achievements, setAchievements] = useState<{ key: string; name: string; description: string; earnedAt: string | null; earnedPercent?: number }[]>([]);
   const [shared, share] = useDone();
   const toast = useToast();
   // Copies /p/name. That page only works for others once the profile is public, so say so.
@@ -169,7 +169,14 @@ export function ProfilePage() {
           <ul className="prof-ach">
             {achievements.map((a) => (
               <li key={a.key} className={a.earnedAt ? '' : 'locked'}>
-                <strong>{a.name}</strong>
+                <div className="prof-ach-head">
+                  <strong>{a.name}</strong>
+                  {a.earnedPercent != null && (
+                    <span className="prof-ach-pct small" title="Share of SkyStats players who have this">
+                      {pct(a.earnedPercent)}
+                    </span>
+                  )}
+                </div>
                 <span className="muted small">{a.description}</span>
                 {a.earnedAt && <span className="small up">Earned {ago(a.earnedAt)}</span>}
               </li>
@@ -191,4 +198,11 @@ function DropList({ drops }: { drops: { at: string; itemName: string | null; typ
       ))}
     </ul>
   );
+}
+
+/** 0 -> "0%", tiny -> "<0.1%", otherwise one decimal place with any trailing .0 dropped */
+function pct(p: number) {
+  if (p <= 0) return '0%';
+  if (p < 0.1) return '<0.1%';
+  return `${Number(p.toFixed(1))}%`;
 }
